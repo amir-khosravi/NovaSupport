@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from datasets import load_dataset  # noqa: E402
 import pandas as pd  # noqa: E402
+from datasets import load_dataset  # noqa: E402
 
 RAW_DIR = ROOT / "data" / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
@@ -111,7 +111,7 @@ def print_summary(name: str, df: pd.DataFrame) -> None:
             print(f"    {intent:<40} {count}")
 
     if "category" in df.columns:
-        print(f"\n  Categories:")
+        print("\n  Categories:")
         for cat, count in df["category"].value_counts().items():
             print(f"    {cat:<30} {count}")
 

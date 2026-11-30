@@ -120,7 +120,7 @@ class KafkaEventConsumer:
 
     # ── async context manager ──────────────────────────────────────────────
 
-    async def __aenter__(self) -> "KafkaEventConsumer":
+    async def __aenter__(self) -> KafkaEventConsumer:
         await self.start()
         return self
 

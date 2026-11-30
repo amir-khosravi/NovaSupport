@@ -15,9 +15,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from apps.api.deps import get_producer, get_repo, get_redis
+from apps.api.deps import get_producer, get_redis, get_repo
 from apps.api.main import app
-
 
 # ── helper ────────────────────────────────────────────────────────────────────
 
@@ -117,8 +116,9 @@ class TestApiKeyAuth:
         assert result == "anonymous"
 
     async def test_missing_key_returns_401_when_keys_configured(self):
-        from apps.api.security import require_api_key
         from fastapi import HTTPException
+
+        from apps.api.security import require_api_key
         from config.settings import settings
         with patch.object(settings, "security", _sec(["sk-valid-key"])):
             with pytest.raises(HTTPException) as exc_info:
@@ -126,8 +126,9 @@ class TestApiKeyAuth:
         assert exc_info.value.status_code == 401
 
     async def test_invalid_key_returns_403(self):
-        from apps.api.security import require_api_key
         from fastapi import HTTPException
+
+        from apps.api.security import require_api_key
         from config.settings import settings
         with patch.object(settings, "security", _sec(["sk-valid-key"])):
             with pytest.raises(HTTPException) as exc_info:
@@ -164,8 +165,9 @@ class TestRateLimiting:
             await check_rate_limit(api_key="sk-key", redis=redis)  # should not raise
 
     async def test_blocks_request_over_limit(self):
-        from apps.api.security import check_rate_limit
         from fastapi import HTTPException
+
+        from apps.api.security import check_rate_limit
         from config.settings import settings
         redis = AsyncMock()
         pipe = MagicMock()
@@ -256,6 +258,7 @@ class TestInputSanitization:
 
     def test_message_too_long_rejected(self):
         from pydantic import ValidationError
+
         from apps.api.models import SubmitTicketRequest
         with pytest.raises(ValidationError):
             SubmitTicketRequest(

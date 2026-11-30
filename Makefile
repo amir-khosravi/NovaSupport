@@ -42,6 +42,12 @@ help:
 	@echo "    make redis-cli    redis-cli inside redis"
 	@echo "    make clean        Remove volumes (WARNING: deletes all data)"
 	@echo ""
+	@echo "  Kubernetes and cloud"
+	@echo "    make k8s-local-up   Run the platform on a local kind cluster"
+	@echo "    make k8s-local-down Delete the local kind cluster"
+	@echo "    make k8s-validate   Validate Kubernetes manifests"
+	@echo "    make tf-validate    Check Terraform formatting and config"
+	@echo ""
 
 # ── Full stack ─────────────────────────────────────────────────────────────────
 
@@ -128,3 +134,31 @@ clean:
 	@echo "Press Ctrl+C to cancel, or Enter to continue."
 	@read _
 	$(COMPOSE) down -v
+
+# ── Kubernetes (kind) and Terraform ──────────────────────────────────────────
+
+K8S_NS = novasupport
+KIND_CLUSTER = novasupport
+
+.PHONY: k8s-local-up k8s-local-down k8s-validate tf-validate
+
+k8s-local-up:  # Build the image and run the whole platform on a local kind cluster
+	kind get clusters | grep -qx $(KIND_CLUSTER) || kind create cluster --name $(KIND_CLUSTER)
+	docker build -t novasupport:dev .
+	kind load docker-image novasupport:dev --name $(KIND_CLUSTER)
+	kubectl -n $(K8S_NS) delete job novasupport-init --ignore-not-found
+	kubectl apply -k deploy/k8s/overlays/local
+	kubectl -n $(K8S_NS) wait --for=condition=complete job/novasupport-init --timeout=600s
+	kubectl -n $(K8S_NS) wait --for=condition=available deployment --all --timeout=600s
+	@echo "Run: kubectl -n $(K8S_NS) port-forward svc/api 8000:80  →  http://localhost:8000"
+
+k8s-local-down:  # Delete the local kind cluster
+	kind delete cluster --name $(KIND_CLUSTER)
+
+k8s-validate:  # Render overlays and validate against Kubernetes schemas
+	for o in local aks; do kubectl kustomize deploy/k8s/overlays/$$o | kubeconform -strict -summary; done
+
+tf-validate:  # Check Terraform formatting and configuration
+	terraform -chdir=deploy/terraform/azure fmt -check -recursive
+	terraform -chdir=deploy/terraform/azure init -backend=false -input=false
+	terraform -chdir=deploy/terraform/azure validate

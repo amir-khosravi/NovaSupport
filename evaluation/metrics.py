@@ -47,7 +47,7 @@ class EvalResult:
         return self.final_state.get("final_response", "")
 
 
-def score_result(case: "EvalCase", result: EvalResult) -> EvalResult:
+def score_result(case: EvalCase, result: EvalResult) -> EvalResult:
     """Populate category_correct, action_correct, response_quality on a result."""
     if not result.succeeded:
         return result
@@ -134,7 +134,7 @@ class EvalSummary:
 
 
 def summarise(
-    cases: list["EvalCase"],
+    cases: list[EvalCase],
     results: list[EvalResult],
 ) -> EvalSummary:
     """Score all results and produce an EvalSummary."""

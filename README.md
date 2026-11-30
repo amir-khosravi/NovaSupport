@@ -10,6 +10,7 @@
 [![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://langchain-ai.github.io/langgraph)
 [![Claude](https://img.shields.io/badge/Claude-Sonnet_4.6-D97706?style=for-the-badge&logo=anthropic&logoColor=white)](https://anthropic.com)
 
+[![CI](https://github.com/amir-khosravi/NovaSupport/actions/workflows/ci.yml/badge.svg)](https://github.com/amir-khosravi/NovaSupport/actions/workflows/ci.yml)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white)](https://postgresql.org)
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-FF4081?style=flat-square&logo=qdrant&logoColor=white)](https://qdrant.tech)
@@ -270,6 +271,25 @@ python -m apps.worker --id worker-1 --count 3
 |-----|-------------|
 | `http://localhost:8000` | 🎫 Support ticket UI |
 | `http://localhost:8080` | 📊 Kafka topic inspector |
+
+---
+
+## ☸️ Deployment: Kubernetes, Terraform and CI/CD
+
+| Layer | What it does |
+|---|---|
+| **GitHub Actions CI** | Lint + unit tests → validate Kubernetes and Terraform → build image, Trivy scan, deploy to a temporary kind cluster and smoke-test → push to GHCR |
+| **Kubernetes (Kustomize)** | API, orchestrator, autoscaled workers, MCP server and an init Job; probes, PodDisruptionBudget, non-root containers; `local` (kind) and `aks` overlays |
+| **Terraform (Azure)** | Resource group, Container Registry, AKS with autoscaling and Container Insights, and a GitHub OIDC identity for passwordless deploys |
+| **Deploy to AKS workflow** | Builds, pushes to ACR, applies the `aks` overlay and waits for the rollout |
+
+```bash
+make k8s-local-up      # whole platform on a local kind cluster
+make k8s-validate      # validate manifests
+make tf-validate       # validate Terraform
+```
+
+Full guide: **[deploy/README.md](deploy/README.md)**
 
 ---
 

@@ -1,0 +1,69 @@
+# Manual deployment to the AKS cluster created by deploy/terraform/azure.
+#
+# One-time setup (values come from `terraform output`):
+#   secrets: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+#            ANTHROPIC_API_KEY, POSTGRES_PASSWORD
+#   variables: ACR_NAME, AKS_NAME, AKS_RESOURCE_GROUP
+name: Deploy to AKS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # needed for the OIDC login to Azure
+
+concurrency:
+  group: deploy-aks
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC, no stored credentials)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push image to ACR
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          IMAGE="${{ vars.ACR_NAME }}.azurecr.io/novasupport:${{ github.sha }}"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ vars.AKS_NAME }}
+
+      - name: Create or update secrets
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        run: |
+          kubectl create namespace novasupport --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n novasupport create secret generic novasupport-secrets \
+            --from-literal=ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+            --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            --from-literal=POSTGRES_URL="postgresql+asyncpg://novasupport:${POSTGRES_PASSWORD}@postgres:5432/novasupport" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy
+        working-directory: deploy/k8s/overlays/aks
+        run: |
+          kustomize edit set image "novasupport=${{ vars.ACR_NAME }}.azurecr.io/novasupport:${{ github.sha }}"
+          # Jobs are immutable, so replace the init job on every deploy
+          kubectl -n novasupport delete job novasupport-init --ignore-not-found
+          kubectl apply -k .
+          kubectl -n novasupport wait --for=condition=complete job/novasupport-init --timeout=900s
+          kubectl -n novasupport wait --for=condition=available deployment --all --timeout=900s
+
+      - name: Show the API address
+        run: kubectl -n novasupport get svc api

@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+subscription_id   = "00000000-0000-0000-0000-000000000000"
+prefix            = "novasupport"
+location          = "westeurope"
+node_vm_size      = "Standard_B2ms"
+github_repository = "amir-khosravi/NovaSupport"

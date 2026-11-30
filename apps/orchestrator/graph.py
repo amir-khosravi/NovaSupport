@@ -116,9 +116,9 @@ async def _dispatch_and_wait(
 
     try:
         result = await asyncio.wait_for(future, timeout=COMMAND_TIMEOUT)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         ctx.result_bus.unsubscribe(corr_id)
-        raise asyncio.TimeoutError(
+        raise TimeoutError(
             f"No result for {task_type.value} within {COMMAND_TIMEOUT}s (corr_id={corr_id})"
         )
 
@@ -170,12 +170,12 @@ async def _dispatch_parallel(
             asyncio.wait_for(f, timeout=COMMAND_TIMEOUT)
             for f in futures
         ])
-    except asyncio.TimeoutError:
+    except TimeoutError:
         # Cancel remaining subscriptions
         for cid, fut in zip(corr_ids, futures):
             if not fut.done():
                 ctx.result_bus.unsubscribe(cid)
-        raise asyncio.TimeoutError(
+        raise TimeoutError(
             f"Parallel dispatch timeout for [{', '.join(type_names)}] "
             f"after {COMMAND_TIMEOUT}s"
         )

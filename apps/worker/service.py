@@ -31,7 +31,7 @@ import asyncio
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from aiokafka import ConsumerRecord
@@ -43,6 +43,7 @@ from tenacity import (
 )
 from tenacity.wait import wait_base
 
+from apps.worker.registry import HandlerRegistry
 from config.settings import settings
 from observability.metrics import inc_dlq, inc_worker_retries, record_task_duration
 from streaming.consumer import KafkaEventConsumer
@@ -53,7 +54,6 @@ from streaming.schemas import (
     TaskStatus,
     deserialize_command,
 )
-from apps.worker.registry import HandlerRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +144,7 @@ class WorkerService:
             raise RuntimeError("Call start() before run()")
         await self._consumer.run()
 
-    async def __aenter__(self) -> "WorkerService":
+    async def __aenter__(self) -> WorkerService:
         await self.start()
         return self
 
@@ -300,7 +300,7 @@ class WorkerService:
             "payload": command.payload,
             "error": error,
             "worker_id": self.worker_id,
-            "failed_at": datetime.now(timezone.utc).isoformat(),
+            "failed_at": datetime.now(UTC).isoformat(),
             "attempts": settings.worker.max_retries,
         }).encode()
         try:

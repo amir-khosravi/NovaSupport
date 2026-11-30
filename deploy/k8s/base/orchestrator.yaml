@@ -1,0 +1,74 @@
+# LangGraph orchestrator: consumes ticket.created, drives the workflow over Kafka.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  labels:
+    app.kubernetes.io/name: orchestrator
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orchestrator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: orchestrator
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Start only once dependencies accept connections (replaces compose's depends_on)
+        - name: wait-for-dependencies
+          image: novasupport
+          env:
+            - name: WAIT_FOR
+              value: "redpanda:9092 postgres:5432 redis:6379"
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, sys, time
+              for target in os.environ["WAIT_FOR"].split():
+                  host, port = target.split(":")
+                  for _ in range(90):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"timed out waiting for {target}")
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: orchestrator
+          image: novasupport
+          command: ["python", "-m", "apps.orchestrator"]
+          envFrom:
+            - configMapRef:
+                name: novasupport-config
+            - secretRef:
+                name: novasupport-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi

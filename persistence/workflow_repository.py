@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field, asdict
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -56,10 +56,11 @@ class WorkflowRepository:
     # ── factory ───────────────────────────────────────────────────────────────
 
     @classmethod
-    async def from_settings(cls) -> "WorkflowRepository":
+    async def from_settings(cls) -> WorkflowRepository:
         """Build a real pool from settings. Returns no-op repo if DB unavailable."""
         try:
             import asyncpg
+
             from config.settings import settings
 
             dsn = settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")

@@ -18,11 +18,11 @@ Two concerns:
 
 from __future__ import annotations
 
-import time
 import logging
+import time
 from typing import Any
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException
 
 from apps.api.deps import get_redis
 from config.settings import settings

@@ -25,7 +25,7 @@ from __future__ import annotations
 import pytest
 
 from evaluation.dataset import EVAL_DATASET_FULL, EVAL_DATASET_NO_DB
-from evaluation.metrics import EvalSummary, score_result, summarise
+from evaluation.metrics import EvalSummary, summarise
 from evaluation.report import print_report, save_json_report
 from evaluation.runner import EvalRunner
 
@@ -144,7 +144,8 @@ class TestQualityFull:
         Both must resolve to refund_shipping_fee — this is the core product demo.
         """
         report_path = "evaluation_report_full.json"
-        import json, pathlib
+        import json
+        import pathlib
         if not pathlib.Path(report_path).exists():
             pytest.skip("Full report not yet generated")
 

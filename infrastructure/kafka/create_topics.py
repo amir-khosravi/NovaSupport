@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic  # noqa: E402
-from aiokafka.errors import TopicAlreadyExistsError  # noqa: E402
 
 from config.settings import settings  # noqa: E402
 from streaming.topics import ALL_TOPICS  # noqa: E402

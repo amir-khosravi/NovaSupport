@@ -1,0 +1,18 @@
+# Non-secret configuration shared by every app container.
+# Secrets (POSTGRES_URL, ANTHROPIC_API_KEY) come from the "novasupport-secrets" Secret,
+# which each overlay creates.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novasupport-config
+data:
+  APP_ENV: production
+  LOG_LEVEL: INFO
+  API_RELOAD: "false"
+  KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+  KAFKA_REPLICATION_FACTOR: "1"
+  REDIS_URL: redis://redis:6379/0
+  QDRANT_URL: http://qdrant:6333
+  MCP_OPERATIONAL_DATA_URL: http://mcp-server:8001/sse
+  # Where sentence-transformers caches the embedding model inside the pod
+  HF_HOME: /tmp/hf-cache

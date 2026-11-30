@@ -9,7 +9,6 @@ Wraps aiokafka with:
 
 from __future__ import annotations
 
-import asyncio
 from types import TracebackType
 from typing import TYPE_CHECKING
 
@@ -81,7 +80,7 @@ class KafkaEventProducer:
 
     # ── async context manager ──────────────────────────────────────────────
 
-    async def __aenter__(self) -> "KafkaEventProducer":
+    async def __aenter__(self) -> KafkaEventProducer:
         await self.start()
         return self
 

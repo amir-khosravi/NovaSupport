@@ -67,7 +67,7 @@ class EvalRunner:
         self._workers: list[WorkerService] = []
         self._worker_tasks: list[asyncio.Task] = []
 
-    async def __aenter__(self) -> "EvalRunner":
+    async def __aenter__(self) -> EvalRunner:
         await self._start()
         return self
 
@@ -119,7 +119,7 @@ class EvalRunner:
             await self._producer.stop()
         logger.info("EvalRunner stopped.")
 
-    async def _run_case(self, case: "EvalCase") -> EvalResult:
+    async def _run_case(self, case: EvalCase) -> EvalResult:
         """Run a single EvalCase through the graph and return an EvalResult."""
         workflow_id = new_id()
         initial_state = {
@@ -156,7 +156,7 @@ class EvalRunner:
                 elapsed_seconds=elapsed,
                 final_state=dict(final),
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             elapsed = time.monotonic() - t0
             logger.warning("Case %s TIMED OUT after %.1fs", case.case_id, elapsed)
             return EvalResult(
@@ -177,7 +177,7 @@ class EvalRunner:
 
     async def run(
         self,
-        cases: list["EvalCase"],
+        cases: list[EvalCase],
         *,
         concurrency: int = 1,
     ) -> list[EvalResult]:
@@ -198,7 +198,7 @@ class EvalRunner:
         # Semaphore-bounded concurrency
         sem = asyncio.Semaphore(concurrency)
 
-        async def _guarded(case: "EvalCase") -> EvalResult:
+        async def _guarded(case: EvalCase) -> EvalResult:
             async with sem:
                 return await self._run_case(case)
 

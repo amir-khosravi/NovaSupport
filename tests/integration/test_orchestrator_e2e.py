@@ -14,8 +14,6 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
 from apps.orchestrator.graph import WorkflowContext, build_graph
 from apps.orchestrator.result_bus import ResultBus
 from apps.worker.handlers import registry
@@ -80,7 +78,6 @@ class TestOrchestratorEndToEnd:
         config = {"configurable": {"ctx": ctx}}
 
         # Build a TicketCreatedEvent (simulating what the intake API would produce)
-        wf_id = new_id()
         ticket = TicketCreatedEvent(
             ticket_id="TKT-E2E-001",
             customer_id="C-0001",

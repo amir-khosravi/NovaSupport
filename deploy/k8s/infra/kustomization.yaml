@@ -1,0 +1,16 @@
+# In-cluster dependencies for local (kind) and demo (AKS) environments.
+# In a real production setup, swap these for managed services
+# (Azure Database for PostgreSQL, Azure Cache for Redis, a managed Kafka)
+# and point the ConfigMap / Secret at them instead.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: novasupport
+      app.kubernetes.io/component: infra
+    includeSelectors: false
+resources:
+  - postgres.yaml
+  - redis.yaml
+  - redpanda.yaml
+  - qdrant.yaml

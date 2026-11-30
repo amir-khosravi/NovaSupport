@@ -14,7 +14,6 @@ Run: python scripts/generate_operational_data.py
 """
 
 import csv
-import json
 import random
 import sys
 from datetime import datetime, timedelta
@@ -211,7 +210,6 @@ def generate_payments(orders: list[dict]) -> list[dict]:
 
 def generate_shipments(orders: list[dict]) -> list[dict]:
     shipments = []
-    now = datetime.now()
 
     for i, order in enumerate(orders, start=1):
         if order["order_status"] == "cancelled":

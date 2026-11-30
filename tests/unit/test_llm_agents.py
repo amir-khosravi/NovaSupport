@@ -14,8 +14,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from agents.triage import TriageResult
 from agents.resolver import ResolverResult
+from agents.triage import TriageResult
 from apps.worker.handlers import registry as default_registry
 from streaming.schemas import AgentCommand, TaskType, new_id
 
@@ -132,6 +132,7 @@ class TestResolveHandler:
                     "category": "delivery_delay",
                     "days_delayed": 5,
                     "shipping_fee": 24.99,
+                    "shipping_method": "express",
                     "policy_sources": [],
                     "customer_tier": "gold",
                 })
@@ -173,6 +174,7 @@ class TestResolveHandler:
                     "category": "delivery_delay",
                     "days_delayed": 5,
                     "shipping_fee": 24.99,
+                    "shipping_method": "express",
                     "policy_sources": [],
                 })
             )
@@ -193,7 +195,7 @@ class TestResolveHandler:
                 })
             )
 
-        assert result["recommended_action"] == "follow_up"
+        assert result["recommended_action"] == "provide_information"
         assert result["refund_amount"] == pytest.approx(0.0)
 
 
@@ -216,6 +218,7 @@ class TestGenerateResponseHandler:
                     "recommended_action": "refund_shipping_fee",
                     "days_delayed": 5,
                     "shipping_fee": 24.99,
+                    "shipping_method": "express",
                     "refund_amount": 24.99,
                     "customer_name": "Alex",
                     "resolution_notes": "Delay exceeds threshold.",
@@ -236,6 +239,7 @@ class TestGenerateResponseHandler:
                     "recommended_action": "refund_shipping_fee",
                     "days_delayed": 5,
                     "shipping_fee": 24.99,
+                    "shipping_method": "express",
                     "refund_amount": 24.99,
                     "customer_name": "Alex",
                 })
