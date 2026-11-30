@@ -57,6 +57,7 @@ class OrchestratorRunner:
     async def start(self) -> None:
         try:
             import redis.asyncio as aioredis
+
             from config.settings import settings
             self._redis = aioredis.from_url(
                 settings.redis.url, socket_connect_timeout=2, socket_timeout=2,
@@ -114,7 +115,7 @@ class OrchestratorRunner:
             raise RuntimeError("Call start() before run()")
         await self._ticket_consumer.run()
 
-    async def __aenter__(self) -> "OrchestratorRunner":
+    async def __aenter__(self) -> OrchestratorRunner:
         await self.start()
         return self
 

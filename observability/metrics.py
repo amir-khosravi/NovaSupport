@@ -14,7 +14,7 @@ Instrumented callsites:
 
 from __future__ import annotations
 
-from prometheus_client import Counter, Histogram, REGISTRY, CollectorRegistry
+from prometheus_client import REGISTRY, Counter, Histogram
 
 
 def _get_or_create_counter(name: str, help_text: str, labelnames: tuple = ()) -> Counter:

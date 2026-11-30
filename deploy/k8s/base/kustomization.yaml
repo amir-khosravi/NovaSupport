@@ -1,0 +1,14 @@
+# Application services: API, orchestrator, workers, MCP data server and the one-shot init job.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: novasupport
+    includeSelectors: false
+resources:
+  - configmap.yaml
+  - init-job.yaml
+  - api.yaml
+  - orchestrator.yaml
+  - worker.yaml
+  - mcp-server.yaml

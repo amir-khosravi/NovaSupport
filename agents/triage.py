@@ -62,6 +62,7 @@ Return the 2-letter language code detected (e.g. "en", "fr", "es").""",
 
 def _llm():
     from langchain_anthropic import ChatAnthropic
+
     from config.settings import settings
 
     if not settings.llm.anthropic_api_key or settings.llm.anthropic_api_key.startswith("your-"):

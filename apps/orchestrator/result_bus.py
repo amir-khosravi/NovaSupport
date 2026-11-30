@@ -24,9 +24,9 @@ from typing import TYPE_CHECKING
 
 from aiokafka import ConsumerRecord
 
+from config.settings import settings
 from streaming.consumer import KafkaEventConsumer
 from streaming.schemas import AgentResult, deserialize_result
-from config.settings import settings
 
 if TYPE_CHECKING:
     pass
@@ -83,7 +83,7 @@ class ResultBus:
         self._waiters.clear()
         logger.info("ResultBus stopped")
 
-    async def __aenter__(self) -> "ResultBus":
+    async def __aenter__(self) -> ResultBus:
         await self.start()
         return self
 

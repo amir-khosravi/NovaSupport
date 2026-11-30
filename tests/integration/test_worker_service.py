@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
 from aiokafka import AIOKafkaConsumer
 
 from apps.worker.handlers import registry
@@ -26,7 +25,6 @@ from streaming.schemas import (
     TaskType,
     deserialize_result,
     new_id,
-    serialize,
 )
 
 BOOTSTRAP = settings.kafka.bootstrap_servers

@@ -11,8 +11,8 @@ Requires:
 
 from __future__ import annotations
 
-import pytest
 import asyncpg
+import pytest
 
 from mcp_servers.operational_data.server import (
     query_customer,

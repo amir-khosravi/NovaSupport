@@ -16,11 +16,10 @@ if TYPE_CHECKING:
 
 
 def print_report(
-    cases: list["EvalCase"],
-    results: list["EvalResult"],
-    summary: "EvalSummary",
+    cases: list[EvalCase],
+    results: list[EvalResult],
+    summary: EvalSummary,
 ) -> None:
-    case_map = {c.case_id: c for c in cases}
 
     print("\n" + "=" * 80)
     print("  NovaSupport Evaluation Report")
@@ -30,7 +29,6 @@ def print_report(
     print("-" * 80)
 
     for r in results:
-        case = case_map[r.case_id]
         if r.succeeded:
             cat_ok = "✓" if r.category_correct else "✗"
             act_ok = "✓" if r.action_correct else "✗"
@@ -62,9 +60,9 @@ def print_report(
 
 
 def save_json_report(
-    cases: list["EvalCase"],
-    results: list["EvalResult"],
-    summary: "EvalSummary",
+    cases: list[EvalCase],
+    results: list[EvalResult],
+    summary: EvalSummary,
     path: str | Path = "evaluation_report.json",
 ) -> None:
     case_map = {c.case_id: c for c in cases}

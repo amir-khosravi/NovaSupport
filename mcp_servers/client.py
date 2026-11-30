@@ -28,8 +28,8 @@ class OperationalDataClient:
         self._url = server_url or _server_url()
 
     async def _call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict:
-        from mcp.client.sse import sse_client
         from mcp import ClientSession
+        from mcp.client.sse import sse_client
 
         async with sse_client(self._url) as (read, write):
             async with ClientSession(read, write) as session:

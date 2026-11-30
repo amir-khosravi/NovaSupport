@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/novasupport
+
+jobs:
+  lint-and-test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --python 3.12
+
+      - name: Ruff
+        run: uv run ruff check .
+
+      - name: Unit tests
+        run: uv run pytest tests/unit -q --cov=. --cov-report=term --cov-report=xml
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  validate-infra:
+    name: Validate Kubernetes and Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | tar xz -C /usr/local/bin kubeconform
+
+      - name: Render and validate Kubernetes manifests
+        run: |
+          for overlay in local aks; do
+            echo "::group::$overlay"
+            kubectl kustomize deploy/k8s/overlays/$overlay \
+              | kubeconform -strict -summary -kubernetes-version 1.31.0
+            echo "::endgroup::"
+          done
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive -diff deploy/terraform
+
+      - name: Terraform validate
+        working-directory: deploy/terraform/azure
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  build-and-smoke-test:
+    name: Build image and smoke-test on Kubernetes (kind)
+    needs: [lint-and-test, validate-infra]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: novasupport:dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image for fixable critical vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: novasupport:dev
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: novasupport
+
+      - name: Deploy to kind
+        run: |
+          kind load docker-image novasupport:dev --name novasupport
+          kubectl apply -k deploy/k8s/overlays/local
+          kubectl -n novasupport wait --for=condition=complete job/novasupport-init --timeout=600s
+          kubectl -n novasupport wait --for=condition=available deployment --all --timeout=600s
+
+      - name: Smoke test the API
+        run: |
+          kubectl -n novasupport port-forward svc/api 8000:80 &
+          sleep 5
+          curl -fsS http://localhost:8000/health
+          curl -fsS http://localhost:8000/health/ready
+          curl -fsS -X POST http://localhost:8000/api/v1/tickets \
+            -H 'Content-Type: application/json' \
+            -d '{"customer_id":"C-0001","order_id":"ORD-0001","message":"My express order is late"}'
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n novasupport get pods -o wide
+          kubectl -n novasupport get events --sort-by=.lastTimestamp | tail -50
+          kubectl -n novasupport logs job/novasupport-init --tail=100 || true
+          kubectl -n novasupport logs deployment/api --tail=100 || true
+
+      - name: Push image to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag novasupport:dev "$IMAGE_NAME:${{ github.sha }}"
+          docker tag novasupport:dev "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:${{ github.sha }}"
+          docker push "$IMAGE_NAME:latest"

@@ -10,7 +10,6 @@ from __future__ import annotations
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-
 _PROMPT = ChatPromptTemplate.from_messages([
     (
         "system",
@@ -46,6 +45,7 @@ Write the customer reply now.""",
 
 def _llm():
     from langchain_anthropic import ChatAnthropic
+
     from config.settings import settings
 
     if not settings.llm.anthropic_api_key or settings.llm.anthropic_api_key.startswith("your-"):

@@ -9,7 +9,7 @@ ensure mock objects are injected into every request.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -17,7 +17,6 @@ from httpx import ASGITransport, AsyncClient
 from apps.api.deps import get_producer, get_repo
 from apps.api.main import app
 from persistence.workflow_repository import WorkflowRecord
-
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
 

@@ -10,8 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY pyproject.toml .
 # Install all declared dependencies into a target directory
+# CPU-only PyTorch wheels: the embedding model runs on CPU, and the default
+# CUDA build would add several GB to the image.
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir --target /deps \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
         "langgraph>=0.2.0" \
         "langchain-core>=0.3.0" \
         "langchain-anthropic>=0.3.0" \

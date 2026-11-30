@@ -15,13 +15,9 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock
 
-import pytest
-
 from apps.orchestrator.graph import WorkflowContext, build_graph
 from apps.orchestrator.result_bus import ResultBus
-from apps.orchestrator.state import WorkflowState
-from streaming.schemas import AgentResult, TaskStatus, TaskType, new_id
-
+from streaming.schemas import AgentResult, TaskStatus, new_id
 
 # ── Mock infrastructure ───────────────────────────────────────────────────────
 

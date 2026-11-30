@@ -83,7 +83,7 @@ async def stream_workflow(
                         pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0),
                         timeout=2.0,
                     )
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     message = None
                 except Exception as exc:
                     logger.error("SSE pubsub error wf=%s: %s", workflow_id, exc)

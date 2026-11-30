@@ -10,13 +10,12 @@ Three layers:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 from ulid import ULID
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Helpers
@@ -28,7 +27,7 @@ def new_id() -> str:
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -112,7 +111,7 @@ class BaseEvent(BaseModel):
         if isinstance(v, str):
             v = datetime.fromisoformat(v)
         if isinstance(v, datetime) and v.tzinfo is None:
-            return v.replace(tzinfo=timezone.utc)
+            return v.replace(tzinfo=UTC)
         return v
 
 

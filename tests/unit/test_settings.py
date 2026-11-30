@@ -1,6 +1,5 @@
 """Tests for application settings loading."""
 
-import pytest
 from config.settings import Settings
 
 

@@ -16,8 +16,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from streaming.schemas import AgentCommand, TaskType
 from apps.worker.registry import HandlerRegistry
+from streaming.schemas import AgentCommand, TaskType
 
 logger = logging.getLogger(__name__)
 
@@ -394,7 +394,6 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
     ctx = cmd.payload
     order_id = ctx.get("order_id", "your order")
     days_delayed = ctx.get("days_delayed", 0)
-    shipping_fee = float(ctx.get("shipping_fee", 0.0))
     refund_amount = float(ctx.get("refund_amount", 0.0))
     action = ctx.get("recommended_action", "follow_up")
     customer_name = ctx.get("customer_name", "")

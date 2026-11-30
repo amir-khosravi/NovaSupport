@@ -12,13 +12,12 @@ Tests verify:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from persistence.workflow_repository import WorkflowRecord, WorkflowRepository
-
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -60,8 +59,8 @@ def _make_db_row(record: WorkflowRecord) -> MagicMock:
         "final_response": record.final_response,
         "escalation_reason": record.escalation_reason,
         "state_json": record.state_json,
-        "created_at": datetime.now(timezone.utc),
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": datetime.now(UTC),
+        "updated_at": datetime.now(UTC),
     }[key]
     return row
 
@@ -237,11 +236,9 @@ class TestGraphIntegration:
     """
 
     async def test_complete_node_calls_repo_save(self):
-        from apps.orchestrator.graph import complete_ticket_node
         from langchain_core.runnables import RunnableConfig
-        from apps.orchestrator.graph import WorkflowContext
-        from streaming.producer import KafkaEventProducer
-        from apps.orchestrator.result_bus import ResultBus
+
+        from apps.orchestrator.graph import WorkflowContext, complete_ticket_node
 
         mock_repo = MagicMock()
         mock_repo.save = AsyncMock()
@@ -272,9 +269,9 @@ class TestGraphIntegration:
         assert result["completed"] is True
 
     async def test_escalate_node_calls_repo_save(self):
-        from apps.orchestrator.graph import escalate_ticket_node
         from langchain_core.runnables import RunnableConfig
-        from apps.orchestrator.graph import WorkflowContext
+
+        from apps.orchestrator.graph import WorkflowContext, escalate_ticket_node
 
         mock_repo = MagicMock()
         mock_repo.save = AsyncMock()
@@ -302,9 +299,9 @@ class TestGraphIntegration:
 
     async def test_complete_node_works_without_repo(self):
         """repo=None must not raise — DB is optional."""
-        from apps.orchestrator.graph import complete_ticket_node
         from langchain_core.runnables import RunnableConfig
-        from apps.orchestrator.graph import WorkflowContext
+
+        from apps.orchestrator.graph import WorkflowContext, complete_ticket_node
 
         ctx = WorkflowContext(
             producer=MagicMock(),

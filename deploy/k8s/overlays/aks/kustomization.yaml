@@ -1,0 +1,24 @@
+# Azure Kubernetes Service (AKS), created by deploy/terraform/azure.
+# The deploy workflow sets the image to <ACR>.azurecr.io/novasupport:<git sha>
+# and creates the "novasupport-secrets" Secret from GitHub secrets, so no
+# credentials are stored in this repository.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: novasupport
+resources:
+  - namespace.yaml
+  - ../../base
+  - ../../infra
+images:
+  - name: novasupport
+    newName: REPLACED_BY_DEPLOY_WORKFLOW
+    newTag: latest
+patches:
+  # Expose the API through an Azure load balancer
+  - target:
+      kind: Service
+      name: api
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: LoadBalancer

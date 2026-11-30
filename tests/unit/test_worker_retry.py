@@ -14,18 +14,16 @@ infrastructure is replaced with AsyncMocks injected before WorkerService.start()
 
 from __future__ import annotations
 
-import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from unittest.mock import AsyncMock
 
 import pytest
 from tenacity import wait_none
 
-from apps.worker.service import WorkerService, _RETRYABLE, _IDEMPOTENCY_TTL
 from apps.worker.registry import HandlerRegistry
+from apps.worker.service import _IDEMPOTENCY_TTL, WorkerService
 from streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
-
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -105,7 +103,7 @@ class TestRetryOnTransientError:
         async def slow_handler(cmd: AgentCommand) -> dict:
             attempts.append(1)
             if len(attempts) < 2:
-                raise asyncio.TimeoutError()
+                raise TimeoutError()
             return {"ok": True}
 
         svc = await _make_service(registry)

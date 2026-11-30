@@ -1,7 +1,7 @@
 """Unit tests for event schemas."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -14,14 +14,12 @@ from streaming.schemas import (
     TicketCategory,
     TicketCompletedEvent,
     TicketCreatedEvent,
-    TicketEscalatedEvent,
     deserialize_command,
     deserialize_result,
     deserialize_ticket_created,
     new_id,
     serialize,
 )
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # TicketCreatedEvent
@@ -66,7 +64,7 @@ class TestTicketCreatedEvent:
             message="test",
             timestamp=naive,
         )
-        assert evt.timestamp.tzinfo == timezone.utc
+        assert evt.timestamp.tzinfo == UTC
 
 
 # ──────────────────────────────────────────────────────────────────────────────

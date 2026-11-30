@@ -56,15 +56,15 @@ async def bench() -> None:
     final = await asyncio.wait_for(graph.ainvoke(state, config=config), timeout=60.0)
     elapsed = time.monotonic() - t0
 
-    print(f"\nBenchmark result")
+    print("\nBenchmark result")
     print(f"  Total workflow time : {elapsed:.3f}s")
     print(f"  Final action        : {final['final_action']}")
     print(f"  Refund amount       : {final.get('refund_amount', 0):.2f} CAD")
     print(f"  Customer tier       : {final.get('customer_tier', '?')}")
     print(f"  Quality             : {final.get('quality_status', '?')}")
-    print(f"\n  fetch_context (parallel GET_ORDER+GET_SHIPMENT+GET_CUSTOMER)")
-    print(f"  handler sleeps: 0.20 + 0.20 + 0.10 = 0.50s sequential")
-    print(f"  parallel max:   max(0.20, 0.20, 0.10) = 0.20s")
+    print("\n  fetch_context (parallel GET_ORDER+GET_SHIPMENT+GET_CUSTOMER)")
+    print("  handler sleeps: 0.20 + 0.20 + 0.10 = 0.50s sequential")
+    print("  parallel max:   max(0.20, 0.20, 0.10) = 0.20s")
 
     for t in tasks:
         t.cancel()

@@ -13,8 +13,6 @@ Tests verify:
 
 from __future__ import annotations
 
-import pytest
-
 from rag.retriever import PolicyRetriever, search
 from streaming.schemas import AgentCommand, TaskType, new_id
 

@@ -6,9 +6,9 @@ No Kafka needed — tests run against in-memory registry.
 
 import pytest
 
-from streaming.schemas import AgentCommand, TaskType, new_id
-from apps.worker.registry import HandlerRegistry
 from apps.worker.handlers import registry as default_registry
+from apps.worker.registry import HandlerRegistry
+from streaming.schemas import AgentCommand, TaskType, new_id
 
 
 def _make_command(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
@@ -165,6 +165,7 @@ class TestResolveTicketHandler:
                 "category": "delivery_delay",
                 "days_delayed": 5,
                 "shipping_fee": 24.99,
+                "shipping_method": "express",
             },
         )
         result = await default_registry.dispatch(cmd)
@@ -182,7 +183,7 @@ class TestResolveTicketHandler:
             },
         )
         result = await default_registry.dispatch(cmd)
-        assert result["recommended_action"] == "follow_up"
+        assert result["recommended_action"] == "provide_information"
         assert result["refund_amount"] == pytest.approx(0.0)
 
 
@@ -196,6 +197,7 @@ class TestGenerateResponseHandler:
                 "recommended_action": "refund_shipping_fee",
                 "days_delayed": 5,
                 "shipping_fee": 24.99,
+                "shipping_method": "express",
                 "refund_amount": 24.99,
             },
         )

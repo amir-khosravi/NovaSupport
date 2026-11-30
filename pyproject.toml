@@ -99,7 +99,13 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
-ignore = ["E501"]
+ignore = [
+    "E501",
+    "UP042",  # keep (str, Enum): StrEnum changes str() output used in Kafka payloads
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]  # scripts add the repo root to sys.path before importing
 
 [tool.mypy]
 python_version = "3.12"
