@@ -14,12 +14,44 @@ spec:
       labels:
         app.kubernetes.io/name: novasupport-init
     spec:
-      restartPolicy: OnFailure
+      restartPolicy: Never  # keep failed pods so their logs can be read
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # Don't burn retries while PostgreSQL and Kafka are still starting
+        - name: wait-for-dependencies
+          image: novasupport
+          env:
+            - name: WAIT_FOR
+              value: "postgres:5432 redpanda:9092"
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, sys, time
+              for target in os.environ["WAIT_FOR"].split():
+                  host, port = target.split(":")
+                  for _ in range(90):
+                      try:
+                          socket.create_connection((host, int(port)), timeout=2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+                  else:
+                      sys.exit(f"timed out waiting for {target}")
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: init
           image: novasupport
