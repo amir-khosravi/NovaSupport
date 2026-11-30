@@ -129,8 +129,13 @@ jobs:
         run: |
           kubectl -n novasupport get pods -o wide
           kubectl -n novasupport get events --sort-by=.lastTimestamp | tail -50
-          kubectl -n novasupport logs job/novasupport-init --tail=100 || true
-          kubectl -n novasupport logs deployment/api --tail=100 || true
+          for pod in $(kubectl -n novasupport get pods -o name); do
+            echo "::group::logs $pod"
+            kubectl -n novasupport logs "$pod" --all-containers --tail=80 || true
+            echo "--- previous run ---"
+            kubectl -n novasupport logs "$pod" --all-containers --previous --tail=80 || true
+            echo "::endgroup::"
+          done
 
       - name: Push image to GitHub Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
