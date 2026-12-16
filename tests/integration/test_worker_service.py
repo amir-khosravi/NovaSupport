@@ -143,6 +143,7 @@ class TestWorkerServiceEndToEnd:
                 "category": "delivery_delay",
                 "days_delayed": 5,
                 "shipping_fee": 24.99,
+                "shipping_method": "express",
                 "order_id": "ORD-0001",
             },
             correlation_id=corr_id,
