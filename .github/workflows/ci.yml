@@ -112,6 +112,17 @@ jobs:
           uv run python scripts/seed_database.py
           uv run python -m rag.indexer
 
+      - name: Start the operational-data MCP server
+        run: |
+          nohup uv run python -m mcp_servers.operational_data.server > mcp.log 2>&1 &
+          for i in $(seq 1 30); do
+            # SSE keeps the connection open, so check the status code, not curl's exit code
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 http://localhost:8001/sse || true)
+            [ "$code" = "200" ] && exit 0
+            sleep 1
+          done
+          cat mcp.log; exit 1
+
       - name: Integration tests
         run: uv run pytest tests/integration -m integration -q
 
@@ -195,7 +206,7 @@ jobs:
           curl -fsS http://localhost:8000/health/ready
           curl -fsS -X POST http://localhost:8000/api/v1/tickets \
             -H 'Content-Type: application/json' \
-            -d '{"customer_id":"C-0001","order_id":"ORD-0001","message":"My express order is late"}'
+            -d '{"customer_id":"C-0020","order_id":"ORD-0001","message":"My express order is late"}'
 
       - name: Show cluster state on failure
         if: failure()

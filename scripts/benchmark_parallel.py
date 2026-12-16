@@ -49,7 +49,7 @@ async def bench() -> None:
     state = {
         "workflow_id": new_id(),
         "ticket_id": "BENCH-001",
-        "customer_id": "C-0001",
+        "customer_id": "C-0020",
         "order_id": "ORD-0001",
         "message": "My express delivery is 5 days late.",
         "language": "en",

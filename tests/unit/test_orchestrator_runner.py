@@ -60,7 +60,9 @@ async def test_crashed_workflow_is_saved_as_failed_and_announced(
     repo.save = AsyncMock()
     emitted: list[dict] = []
 
-    async def fake_emit(redis: Any, wf_id: str, step: str, label: str, data: dict, *, done: bool = False) -> None:
+    async def fake_emit(
+        redis: Any, wf_id: str, step: str, label: str, data: dict, *, done: bool = False
+    ) -> None:
         emitted.append({"step": step, "done": done, "data": data})
 
     monkeypatch.setattr(runner_module, "workflow", _CapturingWorkflow(TimeoutError("no result")))
