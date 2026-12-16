@@ -52,6 +52,7 @@ from dataclasses import dataclass
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
 from apps.orchestrator.result_bus import ResultBus
 from apps.orchestrator.state import WorkflowState
@@ -224,7 +225,7 @@ async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
             "language": state.get("language", "en"),
         },
     )
-    data = result.result
+    data = result.result or {}
     requires_order_lookup = data.get("requires_order_lookup", False)
 
     # Detect missing required info early — route directly to escalation
@@ -281,7 +282,7 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
         ],
     )
 
-    order_data, shipment_data, customer_data = [r.result for r in results]
+    order_data, shipment_data, customer_data = [r.result or {} for r in results]
     elapsed = time.monotonic() - t0
 
     logger.info(
@@ -333,7 +334,7 @@ async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> 
             "shipping_method": state.get("order_shipping_method", "standard"),
         },
     )
-    data = result.result
+    data = result.result or {}
     sources = data.get("sources", [])
     top = sources[0] if sources else {}
     await emit_step(
@@ -371,7 +372,7 @@ async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
             "customer_tier": state.get("customer_tier", "standard"),
         },
     )
-    data = result.result
+    data = result.result or {}
     await emit_step(
         ctx.redis,
         state["workflow_id"],
@@ -409,7 +410,7 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
             "customer_tier": state.get("customer_tier", "standard"),
         },
     )
-    data = result.result
+    data = result.result or {}
     response_text = data.get("response_text", "")
     await emit_step(
         ctx.redis,
@@ -437,7 +438,7 @@ async def quality_check_node(state: WorkflowState, config: RunnableConfig) -> di
             "response_text": state.get("response_text", ""),
         },
     )
-    data = result.result
+    data = result.result or {}
     await emit_step(
         ctx.redis,
         state["workflow_id"],
@@ -610,7 +611,7 @@ def route_after_quality(state: WorkflowState) -> str:
 # ── Graph assembly ────────────────────────────────────────────────────────────
 
 
-def build_graph() -> StateGraph:
+def build_graph() -> CompiledStateGraph:
     """Assemble and return the compiled LangGraph workflow."""
     graph = StateGraph(WorkflowState)
 

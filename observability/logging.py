@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import Any
 
 
 def configure_logging(env: str = "development", level: str = "INFO") -> None:
@@ -41,6 +42,7 @@ def configure_logging(env: str = "development", level: str = "INFO") -> None:
         structlog.processors.ExceptionRenderer(),
     ]
 
+    renderer: Any
     if env == "production":
         renderer = structlog.processors.JSONRenderer()
     else:

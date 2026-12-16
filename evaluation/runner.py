@@ -23,6 +23,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from langchain_core.runnables import RunnableConfig
+
 from apps.orchestrator.graph import WorkflowContext, build_graph
 from apps.orchestrator.result_bus import ResultBus
 from apps.worker.handlers import registry
@@ -132,11 +134,13 @@ class EvalRunner:
             "language": case.language,
         }
 
+        if self._producer is None or self._result_bus is None:
+            raise RuntimeError("Call start() before running cases")
         ctx = WorkflowContext(
             producer=self._producer,
             result_bus=self._result_bus,
         )
-        config = {"configurable": {"ctx": ctx}}
+        config: RunnableConfig = {"configurable": {"ctx": ctx}}
         graph = build_graph()
 
         t0 = time.monotonic()

@@ -44,9 +44,7 @@ def _safe(v: Any) -> Any:
     return v
 
 
-def _row(record: asyncpg.Record | None) -> dict | None:
-    if record is None:
-        return None
+def _row(record: asyncpg.Record) -> dict[str, Any]:
     return {k: _safe(v) for k, v in dict(record).items()}
 
 
