@@ -174,7 +174,7 @@ jobs:
 
       # Send every Docker Hub pull through mirror.gcr.io (see the integration job for why):
       # the Docker daemon (buildkit, kind node image), BuildKit (the python base image)
-      # and, by pre-loading them, the infra images the kind cluster runs.
+      # and the kind node's containerd (the infra images the cluster runs).
       - name: Use the Docker Hub mirror
         run: |
           cfg=/etc/docker/daemon.json
@@ -211,17 +211,18 @@ jobs:
         uses: helm/kind-action@v1
         with:
           cluster_name: novasupport
+          config: .github/kind-config.yaml
+
+      - name: Point the cluster's containerd at the Docker Hub mirror
+        run: |
+          docker exec novasupport-control-plane mkdir -p /etc/containerd/certs.d/docker.io
+          printf '%s\n' 'server = "https://registry-1.docker.io"' '' \
+            '[host."https://mirror.gcr.io"]' '  capabilities = ["pull", "resolve"]' \
+            | docker exec -i novasupport-control-plane tee /etc/containerd/certs.d/docker.io/hosts.toml
 
       - name: Deploy to kind
         run: |
           kind load docker-image novasupport:dev --name novasupport
-          # Pull infra images through the mirror on the host and load them into the node,
-          # so the cluster never pulls from Docker Hub itself.
-          for image in $(kubectl kustomize deploy/k8s/overlays/local \
-              | sed -nE 's/^ *(- )?image: *"?([^" ]+)"?.*/\2/p' | sort -u | grep -v '^novasupport:'); do
-            docker pull "$image"
-            kind load docker-image "$image" --name novasupport
-          done
           kubectl apply -k deploy/k8s/overlays/local
           kubectl -n novasupport wait --for=condition=complete job/novasupport-init --timeout=600s
           kubectl -n novasupport wait --for=condition=available deployment --all --timeout=600s
