@@ -8,21 +8,14 @@ what should be done. Aims to resolve autonomously in most cases — escalation
 
 from __future__ import annotations
 
-from typing import Literal
-
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from streaming.schemas import ResolutionAction
+
 
 class ResolverResult(BaseModel):
-    recommended_action: Literal[
-        "refund_shipping_fee",
-        "reverse_duplicate_charge",
-        "send_replacement",
-        "full_refund",
-        "provide_information",
-        "follow_up",
-    ] = Field(description="The resolution action to take")
+    recommended_action: ResolutionAction = Field(description="The resolution action to take")
     refund_amount: float = Field(
         description="Amount to refund in local currency. 0.0 unless a financial refund applies."
     )

@@ -23,10 +23,21 @@ import httpx
 from config.settings import settings
 from rag.embedder import embed_query
 from rag.indexer import COLLECTION_NAME
+from streaming.schemas import TicketCategory
 
 logger = logging.getLogger(__name__)
 
 MAX_PASSAGE_CHARS = 600
+
+# One retrieval query per ticket category (see streaming.schemas.TicketCategory).
+CATEGORY_QUERIES: dict[str, str] = {
+    TicketCategory.DELIVERY_DELAY: "delivery delayed late shipment customer rights",
+    TicketCategory.REFUND_REQUEST: "refund policy eligibility how to request money back",
+    TicketCategory.WRONG_ITEM: "wrong or damaged item received return exchange replacement",
+    TicketCategory.BILLING_ISSUE: "payment problem billing duplicate charge investigation",
+    TicketCategory.GENERAL_INQUIRY: "customer support policy help contact",
+}
+EXPRESS_DELAY_QUERY = "delivery delayed shipping fee refund compensation express"
 
 
 @lru_cache(maxsize=1)
@@ -114,27 +125,9 @@ class PolicyRetriever:
         shipping_method: str = "standard",
         top_k: int = 3,
     ) -> list[dict]:
-        category_queries = {
-            "delivery_delay": (
-                "delivery delayed shipping fee refund compensation express"
-                if shipping_method == "express"
-                else "delivery delayed late shipment customer rights"
-            ),
-            "refund_request": "refund policy eligibility how to request money back",
-            "request_refund": "refund policy eligibility how to request money back",
-            "wrong_item": "wrong item received incorrect product return exchange",
-            "billing_issue": "payment problem billing duplicate charge investigation",
-            "duplicate_charge": "duplicate charge double billing payment refund",
-            "damaged_product": "damaged product arrived broken return replacement",
-            "cancel_order": "order cancellation policy how to cancel refund",
-            "account_issue": "account login security password reset",
-            "general_inquiry": "customer support policy help contact",
-        }
-
-        query = category_queries.get(
-            category,
-            f"{category.replace('_', ' ')} customer support policy",
-        )
+        query = CATEGORY_QUERIES.get(category, CATEGORY_QUERIES[TicketCategory.GENERAL_INQUIRY])
+        if category == TicketCategory.DELIVERY_DELAY and shipping_method == "express":
+            query = EXPRESS_DELAY_QUERY
 
         logger.info(
             "RAG retrieve  category=%s  shipping=%s  query=%r",
