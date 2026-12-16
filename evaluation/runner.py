@@ -23,6 +23,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from langchain_core.runnables import RunnableConfig
+
 from apps.orchestrator.graph import WorkflowContext, build_graph
 from apps.orchestrator.result_bus import ResultBus
 from apps.worker.handlers import registry
@@ -104,7 +106,8 @@ class EvalRunner:
         await asyncio.sleep(1.5)
         logger.info(
             "EvalRunner started: %d workers, bootstrap=%s",
-            self._worker_count, self._bootstrap,
+            self._worker_count,
+            self._bootstrap,
         )
 
     async def _stop(self) -> None:
@@ -131,11 +134,13 @@ class EvalRunner:
             "language": case.language,
         }
 
+        if self._producer is None or self._result_bus is None:
+            raise RuntimeError("Call start() before running cases")
         ctx = WorkflowContext(
             producer=self._producer,
             result_bus=self._result_bus,
         )
-        config = {"configurable": {"ctx": ctx}}
+        config: RunnableConfig = {"configurable": {"ctx": ctx}}
         graph = build_graph()
 
         t0 = time.monotonic()
@@ -147,7 +152,8 @@ class EvalRunner:
             elapsed = time.monotonic() - t0
             logger.info(
                 "Case %-10s  done  %.1fs  category=%s  action=%s",
-                case.case_id, elapsed,
+                case.case_id,
+                elapsed,
                 final.get("triage_category", "?"),
                 final.get("final_action", "?"),
             )
@@ -190,7 +196,9 @@ class EvalRunner:
         if concurrency == 1:
             results = []
             for case in cases:
-                logger.info("Running case %s: %s", case.case_id, case.description or case.message[:50])
+                logger.info(
+                    "Running case %s: %s", case.case_id, case.description or case.message[:50]
+                )
                 result = await self._run_case(case)
                 results.append(result)
             return results

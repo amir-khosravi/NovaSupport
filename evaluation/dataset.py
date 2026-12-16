@@ -33,7 +33,6 @@ class EvalCase:
 
 EVAL_DATASET: list[EvalCase] = [
     # ── Delivery delay cases ──────────────────────────────────────────────────
-
     EvalCase(
         case_id="EVAL-001",
         description="Express delivery 5 days late — should trigger shipping refund",
@@ -49,7 +48,6 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["refund", "shipping", "apologize"],
         requires_db=True,
     ),
-
     EvalCase(
         case_id="EVAL-002",
         description="Express delivery delay — phrased as a question",
@@ -64,7 +62,6 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["delayed", "order"],
         requires_db=True,
     ),
-
     EvalCase(
         case_id="EVAL-003",
         description="General delivery inquiry — no order attached",
@@ -77,9 +74,7 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["delivery", "shipping"],
         requires_db=False,
     ),
-
     # ── Billing / refund cases ─────────────────────────────────────────────────
-
     EvalCase(
         case_id="EVAL-004",
         description="Duplicate charge on credit card",
@@ -93,7 +88,6 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["charge", "refund"],
         requires_db=False,
     ),
-
     EvalCase(
         case_id="EVAL-005",
         description="General billing question — how do refunds work",
@@ -106,9 +100,7 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["refund", "days"],
         requires_db=False,
     ),
-
     # ── Product issue cases ────────────────────────────────────────────────────
-
     EvalCase(
         case_id="EVAL-006",
         description="Damaged product on arrival",
@@ -122,7 +114,6 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["damaged", "replacement", "refund"],
         requires_db=False,
     ),
-
     EvalCase(
         case_id="EVAL-007",
         description="Wrong item received",
@@ -135,35 +126,27 @@ EVAL_DATASET: list[EvalCase] = [
         response_keywords=["wrong", "correct", "replace"],
         requires_db=False,
     ),
-
     # ── General inquiry cases ─────────────────────────────────────────────────
-
     EvalCase(
         case_id="EVAL-008",
         description="General return policy question",
         message=(
-            "What is your return policy? "
-            "I bought a product last month and I'm not happy with it."
+            "What is your return policy? I bought a product last month and I'm not happy with it."
         ),
         expected_category="general_inquiry",
         expected_action="provide_info",
         response_keywords=["return", "policy"],
         requires_db=False,
     ),
-
     EvalCase(
         case_id="EVAL-009",
         description="Account / order status question",
-        message=(
-            "Can you tell me the status of my account? "
-            "I'm trying to see my order history."
-        ),
+        message=("Can you tell me the status of my account? I'm trying to see my order history."),
         expected_category="general_inquiry",
         expected_action="provide_info",
         response_keywords=["account", "order"],
         requires_db=False,
     ),
-
     EvalCase(
         case_id="EVAL-010",
         description="Aggressive tone — should still classify correctly",

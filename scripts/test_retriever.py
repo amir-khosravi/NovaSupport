@@ -1,4 +1,5 @@
 """Quick test of the RAG retriever for the demo scenario."""
+
 import sys
 from pathlib import Path
 

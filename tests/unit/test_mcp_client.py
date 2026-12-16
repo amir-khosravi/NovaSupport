@@ -29,8 +29,8 @@ def _cmd(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
 
 # ── GET_ORDER ─────────────────────────────────────────────────────────────────
 
-class TestGetOrderHandler:
 
+class TestGetOrderHandler:
     async def test_maps_total_amount_to_order_total(self):
         """DB returns total_amount; graph expects order_total."""
         mcp_response = {
@@ -42,7 +42,14 @@ class TestGetOrderHandler:
             "currency": "USD",
             "shipping_method": "express",
             "shipping_fee": 24.99,
-            "items": [{"product_id": "P001", "product_name": "Wireless Headphones", "quantity": 3, "unit_price": 89.99}],
+            "items": [
+                {
+                    "product_id": "P001",
+                    "product_name": "Wireless Headphones",
+                    "quantity": 3,
+                    "unit_price": 89.99,
+                }
+            ],
             "data_source": "postgresql",
         }
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
@@ -78,7 +85,10 @@ class TestGetOrderHandler:
     async def test_falls_back_on_not_found(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
-            inst.get_order.return_value = {"error": "Order 'ORD-9999' not found", "order_id": "ORD-9999"}
+            inst.get_order.return_value = {
+                "error": "Order 'ORD-9999' not found",
+                "order_id": "ORD-9999",
+            }
             MockCls.return_value = inst
 
             result = await default_registry.dispatch(
@@ -90,8 +100,8 @@ class TestGetOrderHandler:
 
 # ── GET_CUSTOMER ──────────────────────────────────────────────────────────────
 
-class TestGetCustomerHandler:
 
+class TestGetCustomerHandler:
     async def test_maps_full_name_to_name_and_account_status_to_tier(self):
         """DB returns full_name/account_status; graph reads name/tier."""
         mcp_response = {
@@ -113,9 +123,9 @@ class TestGetCustomerHandler:
                 _cmd(TaskType.GET_CUSTOMER, {"customer_id": "C-0001"})
             )
 
-        assert result["name"] == "Alice Smith"      # graph reads "name"
+        assert result["name"] == "Alice Smith"  # graph reads "name"
         assert result["full_name"] == "Alice Smith"
-        assert result["tier"] == "vip"              # graph reads "tier"
+        assert result["tier"] == "vip"  # graph reads "tier"
         assert result["email"] == "alice.smith@example.com"
         assert result["data_source"] == "postgresql"
 
@@ -135,8 +145,8 @@ class TestGetCustomerHandler:
 
 # ── GET_SHIPMENT ──────────────────────────────────────────────────────────────
 
-class TestGetShipmentHandler:
 
+class TestGetShipmentHandler:
     async def test_passes_through_days_delayed(self):
         mcp_response = {
             "shipment_id": "SHP-0001",
@@ -181,8 +191,8 @@ class TestGetShipmentHandler:
 
 # ── GET_PAYMENT ───────────────────────────────────────────────────────────────
 
-class TestGetPaymentHandler:
 
+class TestGetPaymentHandler:
     async def test_maps_payment_amount_to_amount_charged(self):
         """DB returns payment_amount; handler exposes amount_charged for compatibility."""
         mcp_response = {

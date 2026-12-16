@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import Any
 
 
 def configure_logging(env: str = "development", level: str = "INFO") -> None:
@@ -41,13 +42,15 @@ def configure_logging(env: str = "development", level: str = "INFO") -> None:
         structlog.processors.ExceptionRenderer(),
     ]
 
+    renderer: Any
     if env == "production":
         renderer = structlog.processors.JSONRenderer()
     else:
         renderer = structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())
 
     structlog.configure(
-        processors=shared_processors + [
+        processors=shared_processors
+        + [
             structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
         ],
         wrapper_class=structlog.stdlib.BoundLogger,

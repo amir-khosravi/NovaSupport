@@ -65,9 +65,7 @@ class ResultBus:
             auto_offset_reset="latest",  # only process results for in-flight commands
         )
         await self._consumer.start()
-        self._consumer_task = asyncio.create_task(
-            self._consumer.run(), name="result-bus-consumer"
-        )
+        self._consumer_task = asyncio.create_task(self._consumer.run(), name="result-bus-consumer")
         logger.info("ResultBus started — consuming from %s", settings.kafka.result_topic)
 
     async def stop(self) -> None:
@@ -139,5 +137,7 @@ class ResultBus:
         await self.deliver(result)
         logger.debug(
             "Delivered result corr_id=%s status=%s  pending=%d",
-            result.correlation_id, result.status, len(self._waiters),
+            result.correlation_id,
+            result.status,
+            len(self._waiters),
         )

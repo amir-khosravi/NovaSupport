@@ -27,6 +27,7 @@ SCHEMA_SQL = Path(__file__).parent.parent / "infrastructure" / "postgres" / "sch
 
 def _asyncpg_dsn() -> str:
     from config.settings import settings
+
     return settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")
 
 
@@ -69,9 +70,13 @@ async def _seed_customers(conn: asyncpg.Connection) -> None:
         """,
         [
             (
-                r["customer_id"], r["full_name"], r["email"],
-                r["account_status"], r["preferred_language"],
-                datetime.fromisoformat(r["created_at"]), _bool(r["risk_flag"]),
+                r["customer_id"],
+                r["full_name"],
+                r["email"],
+                r["account_status"],
+                r["preferred_language"],
+                datetime.fromisoformat(r["created_at"]),
+                _bool(r["risk_flag"]),
             )
             for r in rows
         ],
@@ -100,10 +105,15 @@ async def _seed_orders(conn: asyncpg.Connection) -> None:
         """,
         [
             (
-                r["order_id"], r["customer_id"], datetime.fromisoformat(r["order_date"]),
-                r["order_status"], float(r["total_amount"]), r["currency"],
+                r["order_id"],
+                r["customer_id"],
+                datetime.fromisoformat(r["order_date"]),
+                r["order_status"],
+                float(r["total_amount"]),
+                r["currency"],
                 r["shipping_method"],
-                _date(r["expected_delivery_date"]), _date(r["actual_delivery_date"]),
+                _date(r["expected_delivery_date"]),
+                _date(r["actual_delivery_date"]),
             )
             for r in rows
         ],
@@ -120,8 +130,14 @@ async def _seed_order_items(conn: asyncpg.Connection) -> None:
         ON CONFLICT (order_item_id) DO NOTHING
         """,
         [
-            (r["order_item_id"], r["order_id"], r["product_id"],
-             r["product_name"], int(r["quantity"]), float(r["unit_price"]))
+            (
+                r["order_item_id"],
+                r["order_id"],
+                r["product_id"],
+                r["product_name"],
+                int(r["quantity"]),
+                float(r["unit_price"]),
+            )
             for r in rows
         ],
     )
@@ -140,9 +156,15 @@ async def _seed_payments(conn: asyncpg.Connection) -> None:
         """,
         [
             (
-                r["payment_id"], r["order_id"], r["payment_status"],
-                r["payment_method"], float(r["payment_amount"]), float(r["shipping_fee"]),
-                _dt(r["paid_at"]), r["refund_status"], _bool(r["duplicate_charge"]),
+                r["payment_id"],
+                r["order_id"],
+                r["payment_status"],
+                r["payment_method"],
+                float(r["payment_amount"]),
+                float(r["shipping_fee"]),
+                _dt(r["paid_at"]),
+                r["refund_status"],
+                _bool(r["duplicate_charge"]),
             )
             for r in rows
         ],
@@ -162,10 +184,14 @@ async def _seed_shipments(conn: asyncpg.Connection) -> None:
         """,
         [
             (
-                r["shipment_id"], r["order_id"], r["carrier"],
-                r["tracking_number"], r["shipment_status"],
+                r["shipment_id"],
+                r["order_id"],
+                r["carrier"],
+                r["tracking_number"],
+                r["shipment_status"],
                 r["last_location"] or None,
-                _dt(r["shipped_at"]), _date(r["estimated_delivery_date"]),
+                _dt(r["shipped_at"]),
+                _date(r["estimated_delivery_date"]),
                 _dt(r["delivered_at"]),
             )
             for r in rows
@@ -185,9 +211,15 @@ async def _seed_support_tickets(conn: asyncpg.Connection) -> None:
         """,
         [
             (
-                r["ticket_id"], r["customer_id"], r["order_id"] or None,
-                r["message"], r["category"] or None, r["priority"] or None,
-                r["status"], datetime.fromisoformat(r["created_at"]), _dt(r["resolved_at"]),
+                r["ticket_id"],
+                r["customer_id"],
+                r["order_id"] or None,
+                r["message"],
+                r["category"] or None,
+                r["priority"] or None,
+                r["status"],
+                datetime.fromisoformat(r["created_at"]),
+                _dt(r["resolved_at"]),
             )
             for r in rows
         ],

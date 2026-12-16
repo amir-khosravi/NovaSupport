@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 # ── API key authentication ────────────────────────────────────────────────────
 
+
 async def require_api_key(
     x_api_key: str | None = Header(None, alias="X-API-Key"),
 ) -> str:
@@ -51,6 +52,7 @@ async def require_api_key(
 
 
 # ── Rate limiting ─────────────────────────────────────────────────────────────
+
 
 async def check_rate_limit(
     api_key: str = Depends(require_api_key),

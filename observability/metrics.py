@@ -14,6 +14,8 @@ Instrumented callsites:
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 from prometheus_client import REGISTRY, Counter, Histogram
 
 
@@ -23,19 +25,19 @@ def _get_or_create_counter(name: str, help_text: str, labelnames: tuple = ()) ->
         return Counter(name, help_text, list(labelnames))
     except ValueError:
         # Already registered in this process (e.g. test isolation)
-        return REGISTRY._names_to_collectors.get(name)  # type: ignore[attr-defined]
+        return cast(Counter, REGISTRY._names_to_collectors[name])
 
 
 def _get_or_create_histogram(
     name: str, help_text: str, labelnames: tuple = (), buckets=None
 ) -> Histogram:
     try:
-        kwargs = {"labelnames": list(labelnames)}
+        kwargs: dict[str, Any] = {"labelnames": list(labelnames)}
         if buckets is not None:
             kwargs["buckets"] = buckets
         return Histogram(name, help_text, **kwargs)
     except ValueError:
-        return REGISTRY._names_to_collectors.get(name)  # type: ignore[attr-defined]
+        return cast(Histogram, REGISTRY._names_to_collectors[name])
 
 
 # ── counters ──────────────────────────────────────────────────────────────────
@@ -80,6 +82,7 @@ TASK_DURATION = _get_or_create_histogram(
 
 
 # ── public helper functions ───────────────────────────────────────────────────
+
 
 def inc_tickets_submitted(language: str = "en") -> None:
     if TICKETS_SUBMITTED is not None:

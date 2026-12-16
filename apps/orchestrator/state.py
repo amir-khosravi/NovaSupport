@@ -27,32 +27,32 @@ class WorkflowState(TypedDict, total=False):
     language: str
 
     # ── triage (TRIAGE_TICKET) ────────────────────────────────────────────────
-    triage_category: str          # e.g. "delivery_delay"
-    triage_priority: str          # "high" | "medium" | "low"
+    triage_category: str  # e.g. "delivery_delay"
+    triage_priority: str  # "high" | "medium" | "low"
     requires_order_lookup: bool
     requires_policy_retrieval: bool
 
     # ── customer context (GET_CUSTOMER) ──────────────────────────────────────
     customer_name: str
-    customer_tier: str            # "gold" | "silver" | "standard"
+    customer_tier: str  # "gold" | "silver" | "standard"
     customer_email: str
 
     # ── order context (GET_ORDER + GET_SHIPMENT) ──────────────────────────────
-    order_shipping_method: str    # "express" | "standard"
+    order_shipping_method: str  # "express" | "standard"
     order_status: str
     order_total: float
     shipping_fee: float
 
-    shipment_status: str          # "delayed" | "in_transit" | "delivered"
+    shipment_status: str  # "delayed" | "in_transit" | "delivered"
     days_delayed: int
     carrier: str
     tracking_number: str
 
     # ── policy retrieval (RETRIEVE_POLICY) ───────────────────────────────────
-    policy_sources: list[dict]    # [{policy_id, title, passage, relevance_score}]
+    policy_sources: list[dict]  # [{policy_id, title, passage, relevance_score}]
 
     # ── resolution (RESOLVE_TICKET) ──────────────────────────────────────────
-    recommended_action: str       # "refund_shipping_fee" | "follow_up" | ...
+    recommended_action: str  # "refund_shipping_fee" | "follow_up" | ...
     refund_amount: float
     resolution_notes: str
     resolution_confidence: float
@@ -61,7 +61,7 @@ class WorkflowState(TypedDict, total=False):
     response_text: str
 
     # ── quality check (QUALITY_CHECK) ────────────────────────────────────────
-    quality_status: str           # "approved" | "needs_review"
+    quality_status: str  # "approved" | "needs_review"
     validation_passed: bool
 
     # ── terminal state ────────────────────────────────────────────────────────

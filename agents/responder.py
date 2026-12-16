@@ -10,10 +10,11 @@ from __future__ import annotations
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-_PROMPT = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """You are a customer support agent at NovaSupport, an e-commerce platform.
+_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """You are a customer support agent at NovaSupport, an e-commerce platform.
 
 Write a professional, empathetic 2–3 sentence reply to the customer.
 
@@ -28,10 +29,10 @@ Guidelines:
 - follow_up: acknowledge the issue, apologise, and say a specialist will contact them within 24 hours
 - Tone: warm, professional, apologetic where appropriate
 - Do NOT add subject lines, sign-offs, or email headers — just the body text""",
-    ),
-    (
-        "human",
-        """Customer name: {customer_name}
+        ),
+        (
+            "human",
+            """Customer name: {customer_name}
 Order ID: {order_id}
 Issue category: {category}
 Resolution action: {recommended_action}
@@ -39,8 +40,9 @@ Refund amount: ${refund_amount:.2f}
 Context and notes: {resolution_notes}
 
 Write the customer reply now.""",
-    ),
-])
+        ),
+    ]
+)
 
 
 def _llm():
@@ -68,11 +70,13 @@ async def generate_response(
 ) -> str:
     """Generate customer-facing response text. Raises ValueError if API key missing."""
     chain = _PROMPT | _llm() | StrOutputParser()
-    return await chain.ainvoke({
-        "customer_name": customer_name or "valued customer",
-        "order_id": order_id or "your order",
-        "category": category,
-        "recommended_action": recommended_action,
-        "refund_amount": refund_amount,
-        "resolution_notes": resolution_notes,
-    })
+    return await chain.ainvoke(
+        {
+            "customer_name": customer_name or "valued customer",
+            "order_id": order_id or "your order",
+            "category": category,
+            "recommended_action": recommended_action,
+            "refund_amount": refund_amount,
+            "resolution_notes": resolution_notes,
+        }
+    )

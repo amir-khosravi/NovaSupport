@@ -58,32 +58,36 @@ def chunk_markdown_file(path: Path) -> list[dict]:
     # First element is everything before the first H2
     intro = parts[0].strip()
     if len(intro) > 50:
-        chunks.append({
-            "chunk_id": f"{policy_id}__overview",
-            "policy_id": policy_id,
-            "title": title,
-            "section": "Overview",
-            "text": intro,
-            "source_file": path.name,
-        })
+        chunks.append(
+            {
+                "chunk_id": f"{policy_id}__overview",
+                "policy_id": policy_id,
+                "title": title,
+                "section": "Overview",
+                "text": intro,
+                "source_file": path.name,
+            }
+        )
 
     # Process heading + body pairs
     i = 1
     while i < len(parts) - 1:
-        heading_line = parts[i].strip()          # e.g. "## Compensation Rules"
+        heading_line = parts[i].strip()  # e.g. "## Compensation Rules"
         body = parts[i + 1].strip() if i + 1 < len(parts) else ""
         section_name = heading_line.lstrip("#").strip()
         chunk_text = f"{heading_line}\n\n{body}"
 
         if len(chunk_text.strip()) > 30:  # skip empty/trivial sections
-            chunks.append({
-                "chunk_id": f"{policy_id}__{_slug(section_name)}",
-                "policy_id": policy_id,
-                "title": title,
-                "section": section_name,
-                "text": chunk_text,
-                "source_file": path.name,
-            })
+            chunks.append(
+                {
+                    "chunk_id": f"{policy_id}__{_slug(section_name)}",
+                    "policy_id": policy_id,
+                    "title": title,
+                    "section": section_name,
+                    "text": chunk_text,
+                    "source_file": path.name,
+                }
+            )
         i += 2
 
     return chunks

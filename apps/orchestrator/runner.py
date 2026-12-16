@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 from aiokafka import ConsumerRecord
+from langchain_core.runnables import RunnableConfig
 
 from apps.orchestrator.graph import WorkflowContext, workflow
 from apps.orchestrator.result_bus import ResultBus
@@ -50,7 +52,7 @@ class OrchestratorRunner:
         self._ticket_consumer: KafkaEventConsumer | None = None
         self._consumer_task: asyncio.Task | None = None
         self._workflow_tasks: set[asyncio.Task] = set()
-        self._redis = None
+        self._redis: Any = None
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
@@ -59,8 +61,11 @@ class OrchestratorRunner:
             import redis.asyncio as aioredis
 
             from config.settings import settings
+
             self._redis = aioredis.from_url(
-                settings.redis.url, socket_connect_timeout=2, socket_timeout=2,
+                settings.redis.url,
+                socket_connect_timeout=2,
+                socket_timeout=2,
             )
             await self._redis.ping()
             logger.info("OrchestratorRunner: Redis connected for step events")
@@ -134,13 +139,16 @@ class OrchestratorRunner:
         except Exception as exc:
             logger.error(
                 "Cannot deserialize TicketCreatedEvent at offset=%d: %s",
-                record.offset, exc,
+                record.offset,
+                exc,
             )
             return  # commit offset — poison pill
 
         logger.info(
             "New ticket  ticket_id=%s  customer=%s  order=%s",
-            ticket.ticket_id, ticket.customer_id, ticket.order_id,
+            ticket.ticket_id,
+            ticket.customer_id,
+            ticket.order_id,
         )
 
         task = asyncio.create_task(
@@ -175,12 +183,13 @@ class OrchestratorRunner:
             redis=self._redis,
         )
 
-        config = {"configurable": {"ctx": ctx}}
+        config: RunnableConfig = {"configurable": {"ctx": ctx}}
 
         try:
             logger.info(
                 "Workflow START  wf=%s  ticket=%s",
-                ticket.workflow_id, ticket.ticket_id,
+                ticket.workflow_id,
+                ticket.ticket_id,
             )
             final_state = await workflow.ainvoke(initial_state, config=config)
 
@@ -198,5 +207,7 @@ class OrchestratorRunner:
         except Exception as exc:
             logger.exception(
                 "Workflow FAILED  wf=%s  ticket=%s  error=%s",
-                ticket.workflow_id, ticket.ticket_id, exc,
+                ticket.workflow_id,
+                ticket.ticket_id,
+                exc,
             )

@@ -33,10 +33,11 @@ class TriageResult(BaseModel):
     language: str = Field(description="2-letter ISO language code of the customer message")
 
 
-_PROMPT = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """You are a customer support classifier for NovaSupport, an e-commerce platform.
+_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """You are a customer support classifier for NovaSupport, an e-commerce platform.
 
 Classify the incoming customer message into exactly one category:
 - delivery_delay: order is late, missing, stuck in transit, or tracking not updated
@@ -55,9 +56,10 @@ Lookup rules:
 - requires_policy_retrieval: true for delivery delays, refund requests, billing issues
 
 Return the 2-letter language code detected (e.g. "en", "fr", "es").""",
-    ),
-    ("human", "Customer message:\n{message}"),
-])
+        ),
+        ("human", "Customer message:\n{message}"),
+    ]
+)
 
 
 def _llm():

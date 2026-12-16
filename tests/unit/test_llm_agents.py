@@ -32,8 +32,8 @@ def _cmd(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
 
 # ── TRIAGE_TICKET ─────────────────────────────────────────────────────────────
 
-class TestTriageHandler:
 
+class TestTriageHandler:
     async def test_llm_result_mapped_correctly(self):
         llm_output = TriageResult(
             category="delivery_delay",
@@ -80,10 +80,13 @@ class TestTriageHandler:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.TRIAGE_TICKET, {
-                    "message": "My express delivery is 5 days late, please help!",
-                    "language": "en",
-                })
+                _cmd(
+                    TaskType.TRIAGE_TICKET,
+                    {
+                        "message": "My express delivery is 5 days late, please help!",
+                        "language": "en",
+                    },
+                )
             )
 
         # keyword fallback should still classify correctly
@@ -115,8 +118,8 @@ class TestTriageHandler:
 
 # ── RESOLVE_TICKET ────────────────────────────────────────────────────────────
 
-class TestResolveHandler:
 
+class TestResolveHandler:
     async def test_llm_refund_decision_mapped_correctly(self):
         llm_output = ResolverResult(
             recommended_action="refund_shipping_fee",
@@ -128,14 +131,17 @@ class TestResolveHandler:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.RESOLVE_TICKET, {
-                    "category": "delivery_delay",
-                    "days_delayed": 5,
-                    "shipping_fee": 24.99,
-                    "shipping_method": "express",
-                    "policy_sources": [],
-                    "customer_tier": "gold",
-                })
+                _cmd(
+                    TaskType.RESOLVE_TICKET,
+                    {
+                        "category": "delivery_delay",
+                        "days_delayed": 5,
+                        "shipping_fee": 24.99,
+                        "shipping_method": "express",
+                        "policy_sources": [],
+                        "customer_tier": "gold",
+                    },
+                )
             )
 
         assert result["recommended_action"] == "refund_shipping_fee"
@@ -154,12 +160,15 @@ class TestResolveHandler:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.RESOLVE_TICKET, {
-                    "category": "general_inquiry",
-                    "days_delayed": 0,
-                    "shipping_fee": 0.0,
-                    "policy_sources": [],
-                })
+                _cmd(
+                    TaskType.RESOLVE_TICKET,
+                    {
+                        "category": "general_inquiry",
+                        "days_delayed": 0,
+                        "shipping_fee": 0.0,
+                        "policy_sources": [],
+                    },
+                )
             )
 
         assert result["recommended_action"] == "follow_up"
@@ -170,13 +179,16 @@ class TestResolveHandler:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.RESOLVE_TICKET, {
-                    "category": "delivery_delay",
-                    "days_delayed": 5,
-                    "shipping_fee": 24.99,
-                    "shipping_method": "express",
-                    "policy_sources": [],
-                })
+                _cmd(
+                    TaskType.RESOLVE_TICKET,
+                    {
+                        "category": "delivery_delay",
+                        "days_delayed": 5,
+                        "shipping_fee": 24.99,
+                        "shipping_method": "express",
+                        "policy_sources": [],
+                    },
+                )
             )
 
         assert result["recommended_action"] == "refund_shipping_fee"
@@ -187,12 +199,15 @@ class TestResolveHandler:
             mock_fn.side_effect = RuntimeError("API unavailable")
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.RESOLVE_TICKET, {
-                    "category": "delivery_delay",
-                    "days_delayed": 1,
-                    "shipping_fee": 9.99,
-                    "policy_sources": [],
-                })
+                _cmd(
+                    TaskType.RESOLVE_TICKET,
+                    {
+                        "category": "delivery_delay",
+                        "days_delayed": 1,
+                        "shipping_fee": 9.99,
+                        "policy_sources": [],
+                    },
+                )
             )
 
         assert result["recommended_action"] == "provide_information"
@@ -201,8 +216,8 @@ class TestResolveHandler:
 
 # ── GENERATE_RESPONSE ─────────────────────────────────────────────────────────
 
-class TestGenerateResponseHandler:
 
+class TestGenerateResponseHandler:
     async def test_llm_response_text_returned(self):
         llm_text = (
             "Dear Alex, we sincerely apologise for the delay with ORD-0001. "
@@ -213,16 +228,19 @@ class TestGenerateResponseHandler:
             mock_fn.return_value = llm_text
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.GENERATE_RESPONSE, {
-                    "order_id": "ORD-0001",
-                    "recommended_action": "refund_shipping_fee",
-                    "days_delayed": 5,
-                    "shipping_fee": 24.99,
-                    "shipping_method": "express",
-                    "refund_amount": 24.99,
-                    "customer_name": "Alex",
-                    "resolution_notes": "Delay exceeds threshold.",
-                })
+                _cmd(
+                    TaskType.GENERATE_RESPONSE,
+                    {
+                        "order_id": "ORD-0001",
+                        "recommended_action": "refund_shipping_fee",
+                        "days_delayed": 5,
+                        "shipping_fee": 24.99,
+                        "shipping_method": "express",
+                        "refund_amount": 24.99,
+                        "customer_name": "Alex",
+                        "resolution_notes": "Delay exceeds threshold.",
+                    },
+                )
             )
 
         assert result["response_text"] == llm_text
@@ -234,15 +252,18 @@ class TestGenerateResponseHandler:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.GENERATE_RESPONSE, {
-                    "order_id": "ORD-0001",
-                    "recommended_action": "refund_shipping_fee",
-                    "days_delayed": 5,
-                    "shipping_fee": 24.99,
-                    "shipping_method": "express",
-                    "refund_amount": 24.99,
-                    "customer_name": "Alex",
-                })
+                _cmd(
+                    TaskType.GENERATE_RESPONSE,
+                    {
+                        "order_id": "ORD-0001",
+                        "recommended_action": "refund_shipping_fee",
+                        "days_delayed": 5,
+                        "shipping_fee": 24.99,
+                        "shipping_method": "express",
+                        "refund_amount": 24.99,
+                        "customer_name": "Alex",
+                    },
+                )
             )
 
         assert "refund" in result["response_text"].lower()
@@ -253,12 +274,15 @@ class TestGenerateResponseHandler:
             mock_fn.side_effect = RuntimeError("API down")
 
             result = await default_registry.dispatch(
-                _cmd(TaskType.GENERATE_RESPONSE, {
-                    "order_id": "ORD-0002",
-                    "recommended_action": "follow_up",
-                    "days_delayed": 1,
-                    "refund_amount": 0.0,
-                })
+                _cmd(
+                    TaskType.GENERATE_RESPONSE,
+                    {
+                        "order_id": "ORD-0002",
+                        "recommended_action": "follow_up",
+                        "days_delayed": 1,
+                        "refund_amount": 0.0,
+                    },
+                )
             )
 
         assert "ORD-0002" in result["response_text"]

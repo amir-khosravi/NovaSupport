@@ -43,7 +43,6 @@ async def _run_workers(group_id: str, count: int = 2) -> list[asyncio.Task]:
 
 
 class TestOrchestratorEndToEnd:
-
     async def test_express_delay_full_pipeline(self):
         """
         Full pipeline: TicketCreatedEvent → Orchestrator → Workers → final state.

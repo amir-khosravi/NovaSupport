@@ -1,6 +1,5 @@
 """Unit tests for the RAG markdown chunker."""
 
-
 from rag.chunker import chunk_markdown_file, load_all_chunks
 
 SAMPLE_MD = """\
@@ -32,7 +31,6 @@ Compensation does not apply when the delay is caused by:
 
 
 class TestChunker:
-
     def test_extracts_sections_as_chunks(self, tmp_path):
         path = tmp_path / "test_policy.md"
         path.write_text(SAMPLE_MD, encoding="utf-8")

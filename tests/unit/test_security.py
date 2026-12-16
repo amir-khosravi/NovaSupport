@@ -20,9 +20,11 @@ from apps.api.main import app
 
 # ── helper ────────────────────────────────────────────────────────────────────
 
+
 def _sec(keys: list[str], rate_limit: int = 60, window: int = 60):
     """Build a SecuritySettings instance with the given API keys."""
     from config.settings import SecuritySettings
+
     s = SecuritySettings.__new__(SecuritySettings)
     object.__setattr__(s, "api_keys", keys)
     object.__setattr__(s, "rate_limit_requests", rate_limit)
@@ -32,6 +34,7 @@ def _sec(keys: list[str], rate_limit: int = 60, window: int = 60):
 
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def mock_producer():
@@ -53,10 +56,10 @@ def mock_repo():
 def mock_redis():
     """Mock Redis client that simulates a sliding-window pipeline."""
     r = AsyncMock()
-    pipe = MagicMock()                          # pipeline itself is sync context manager
+    pipe = MagicMock()  # pipeline itself is sync context manager
     pipe.__aenter__ = AsyncMock(return_value=pipe)
     pipe.__aexit__ = AsyncMock(return_value=False)
-    pipe.zremrangebyscore = MagicMock()         # queue commands — NOT awaited in real redis
+    pipe.zremrangebyscore = MagicMock()  # queue commands — NOT awaited in real redis
     pipe.zadd = MagicMock()
     pipe.zcard = MagicMock()
     pipe.expire = MagicMock()
@@ -98,19 +101,23 @@ async def secured_client(mock_producer, mock_repo, mock_redis):
 
 # ── API key authentication ────────────────────────────────────────────────────
 
-class TestApiKeyAuth:
 
+class TestApiKeyAuth:
     async def test_open_mode_allows_request_without_key(self, open_client):
         """When API_KEYS is empty, requests pass with no header required."""
-        response = await open_client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "My order is late.",
-        })
+        response = await open_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "My order is late.",
+            },
+        )
         assert response.status_code == 202
 
     async def test_require_api_key_dependency_returns_anonymous_in_open_mode(self):
         from apps.api.security import require_api_key
         from config.settings import settings
+
         with patch.object(settings, "security", _sec([])):
             result = await require_api_key(x_api_key=None)
         assert result == "anonymous"
@@ -120,6 +127,7 @@ class TestApiKeyAuth:
 
         from apps.api.security import require_api_key
         from config.settings import settings
+
         with patch.object(settings, "security", _sec(["sk-valid-key"])):
             with pytest.raises(HTTPException) as exc_info:
                 await require_api_key(x_api_key=None)
@@ -130,6 +138,7 @@ class TestApiKeyAuth:
 
         from apps.api.security import require_api_key
         from config.settings import settings
+
         with patch.object(settings, "security", _sec(["sk-valid-key"])):
             with pytest.raises(HTTPException) as exc_info:
                 await require_api_key(x_api_key="sk-wrong-key")
@@ -138,6 +147,7 @@ class TestApiKeyAuth:
     async def test_valid_key_returns_the_key(self):
         from apps.api.security import require_api_key
         from config.settings import settings
+
         with patch.object(settings, "security", _sec(["sk-valid-key"])):
             result = await require_api_key(x_api_key="sk-valid-key")
         assert result == "sk-valid-key"
@@ -145,11 +155,12 @@ class TestApiKeyAuth:
 
 # ── Rate limiting ─────────────────────────────────────────────────────────────
 
-class TestRateLimiting:
 
+class TestRateLimiting:
     async def test_allows_request_under_limit(self):
         from apps.api.security import check_rate_limit
         from config.settings import settings
+
         redis = AsyncMock()
         pipe = MagicMock()
         pipe.__aenter__ = AsyncMock(return_value=pipe)
@@ -158,7 +169,7 @@ class TestRateLimiting:
         pipe.zadd = MagicMock()
         pipe.zcard = MagicMock()
         pipe.expire = MagicMock()
-        pipe.execute = AsyncMock(return_value=[None, 1, 5, True])   # count=5
+        pipe.execute = AsyncMock(return_value=[None, 1, 5, True])  # count=5
         redis.pipeline = MagicMock(return_value=pipe)
 
         with patch.object(settings, "security", _sec([], rate_limit=60)):
@@ -169,6 +180,7 @@ class TestRateLimiting:
 
         from apps.api.security import check_rate_limit
         from config.settings import settings
+
         redis = AsyncMock()
         pipe = MagicMock()
         pipe.__aenter__ = AsyncMock(return_value=pipe)
@@ -188,11 +200,13 @@ class TestRateLimiting:
 
     async def test_allows_through_when_redis_is_none(self):
         from apps.api.security import check_rate_limit
+
         # No exception should be raised when Redis is None
         await check_rate_limit(api_key="sk-key", redis=None)
 
     async def test_allows_through_when_redis_raises(self):
         from apps.api.security import check_rate_limit
+
         redis = AsyncMock()
         pipe = MagicMock()
         pipe.__aenter__ = AsyncMock(return_value=pipe)
@@ -210,6 +224,7 @@ class TestRateLimiting:
     async def test_rate_limit_key_includes_api_key(self):
         """Each API key gets its own rate-limit bucket."""
         from apps.api.security import check_rate_limit
+
         redis = AsyncMock()
         pipe = MagicMock()
         pipe.__aenter__ = AsyncMock(return_value=pipe)
@@ -229,10 +244,11 @@ class TestRateLimiting:
 
 # ── Input sanitization ────────────────────────────────────────────────────────
 
-class TestInputSanitization:
 
+class TestInputSanitization:
     def test_message_whitespace_stripped(self):
         from apps.api.models import SubmitTicketRequest
+
         req = SubmitTicketRequest(
             customer_id="CUST-001",
             message="  my order is late.  ",
@@ -241,6 +257,7 @@ class TestInputSanitization:
 
     def test_customer_id_whitespace_stripped(self):
         from apps.api.models import SubmitTicketRequest
+
         req = SubmitTicketRequest(
             customer_id="  CUST-001  ",
             message="Help please.",
@@ -249,6 +266,7 @@ class TestInputSanitization:
 
     def test_message_null_bytes_removed(self):
         from apps.api.models import SubmitTicketRequest
+
         req = SubmitTicketRequest(
             customer_id="CUST-001",
             message="hello\x00world",
@@ -260,6 +278,7 @@ class TestInputSanitization:
         from pydantic import ValidationError
 
         from apps.api.models import SubmitTicketRequest
+
         with pytest.raises(ValidationError):
             SubmitTicketRequest(
                 customer_id="CUST-001",
@@ -268,6 +287,7 @@ class TestInputSanitization:
 
     def test_message_at_max_length_accepted(self):
         from apps.api.models import SubmitTicketRequest
+
         req = SubmitTicketRequest(
             customer_id="CUST-001",
             message="x" * 2000,
@@ -280,30 +300,35 @@ class TestInputSanitization:
 
 # ── Settings parsing ──────────────────────────────────────────────────────────
 
-class TestSecuritySettings:
 
+class TestSecuritySettings:
     def test_api_keys_parsed_from_comma_separated_string(self):
         from config.settings import SecuritySettings
+
         s = SecuritySettings(API_KEYS="sk-key-1,sk-key-2,sk-key-3")
         assert s.api_keys == ["sk-key-1", "sk-key-2", "sk-key-3"]
 
     def test_api_keys_empty_string_gives_empty_list(self):
         from config.settings import SecuritySettings
+
         s = SecuritySettings(API_KEYS="")
         assert s.api_keys == []
 
     def test_api_keys_strips_whitespace_around_keys(self):
         from config.settings import SecuritySettings
+
         s = SecuritySettings(API_KEYS="sk-a , sk-b , sk-c")
         assert s.api_keys == ["sk-a", "sk-b", "sk-c"]
 
     def test_default_rate_limit(self):
         from config.settings import SecuritySettings
+
         s = SecuritySettings()
         assert s.rate_limit_requests == 60
         assert s.rate_limit_window_seconds == 60
 
     def test_default_max_message_length(self):
         from config.settings import SecuritySettings
+
         s = SecuritySettings()
         assert s.max_message_length == 2000
