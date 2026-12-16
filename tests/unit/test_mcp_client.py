@@ -4,7 +4,8 @@ Unit tests for the 4 MCP-backed worker handlers.
 All MCP calls are mocked — no network or database required.
 Tests verify:
   - Correct field mapping (DB names → expected API contract)
-  - Mock fallback when OperationalDataClient raises
+  - An unreachable MCP server raises ConnectionError (retried by the worker)
+  - "Not found" is reported as found=False, never replaced with mock data
 """
 
 from __future__ import annotations
@@ -68,21 +69,16 @@ class TestGetOrderHandler:
         assert result["data_source"] == "postgresql"
         inst.get_order.assert_called_once_with("ORD-0001")
 
-    async def test_falls_back_to_mock_on_mcp_error(self):
+    async def test_unreachable_server_raises_connection_error(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_order.side_effect = RuntimeError("connection refused")
             MockCls.return_value = inst
 
-            result = await default_registry.dispatch(
-                _cmd(TaskType.GET_ORDER, {"order_id": "ORD-0001"})
-            )
+            with pytest.raises(ConnectionError):
+                await default_registry.dispatch(_cmd(TaskType.GET_ORDER, {"order_id": "ORD-0001"}))
 
-        assert result["data_source"] == "mock_mcp"
-        assert result["shipping_fee"] == pytest.approx(24.99)
-        assert result["shipping_method"] == "express"
-
-    async def test_falls_back_on_not_found(self):
+    async def test_not_found_is_reported_not_replaced(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_order.return_value = {
@@ -95,7 +91,8 @@ class TestGetOrderHandler:
                 _cmd(TaskType.GET_ORDER, {"order_id": "ORD-9999"})
             )
 
-        assert result["data_source"] == "mock_mcp"
+        assert result["found"] is False
+        assert result["data_source"] != "mock_mcp"
 
 
 # ── GET_CUSTOMER ──────────────────────────────────────────────────────────────
@@ -129,18 +126,16 @@ class TestGetCustomerHandler:
         assert result["email"] == "alice.smith@example.com"
         assert result["data_source"] == "postgresql"
 
-    async def test_falls_back_to_mock_on_mcp_error(self):
+    async def test_unreachable_server_raises_connection_error(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_customer.side_effect = ConnectionError("MCP server down")
             MockCls.return_value = inst
 
-            result = await default_registry.dispatch(
-                _cmd(TaskType.GET_CUSTOMER, {"customer_id": "C-0001"})
-            )
-
-        assert result["data_source"] == "mock_mcp"
-        assert result["tier"] == "gold"
+            with pytest.raises(ConnectionError):
+                await default_registry.dispatch(
+                    _cmd(TaskType.GET_CUSTOMER, {"customer_id": "C-0001"})
+                )
 
 
 # ── GET_SHIPMENT ──────────────────────────────────────────────────────────────
@@ -175,18 +170,16 @@ class TestGetShipmentHandler:
         assert result["carrier"] == "UPS"
         assert result["data_source"] == "postgresql"
 
-    async def test_falls_back_to_mock_on_mcp_error(self):
+    async def test_unreachable_server_raises_connection_error(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_shipment.side_effect = TimeoutError("MCP timeout")
             MockCls.return_value = inst
 
-            result = await default_registry.dispatch(
-                _cmd(TaskType.GET_SHIPMENT, {"order_id": "ORD-0001"})
-            )
-
-        assert result["data_source"] == "mock_mcp"
-        assert result["days_delayed"] == 5
+            with pytest.raises(ConnectionError):
+                await default_registry.dispatch(
+                    _cmd(TaskType.GET_SHIPMENT, {"order_id": "ORD-0001"})
+                )
 
 
 # ── GET_PAYMENT ───────────────────────────────────────────────────────────────
@@ -222,15 +215,13 @@ class TestGetPaymentHandler:
         assert result["duplicate_charge"] is True
         assert result["data_source"] == "postgresql"
 
-    async def test_falls_back_to_mock_on_mcp_error(self):
+    async def test_unreachable_server_raises_connection_error(self):
         with patch("mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_payment.side_effect = RuntimeError("server error")
             MockCls.return_value = inst
 
-            result = await default_registry.dispatch(
-                _cmd(TaskType.GET_PAYMENT, {"order_id": "ORD-0001"})
-            )
-
-        assert result["data_source"] == "mock_mcp"
-        assert result["payment_status"] == "completed"
+            with pytest.raises(ConnectionError):
+                await default_registry.dispatch(
+                    _cmd(TaskType.GET_PAYMENT, {"order_id": "ORD-0001"})
+                )

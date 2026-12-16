@@ -65,16 +65,24 @@ class TaskStatus(str, Enum):
 
 
 class TicketCategory(str, Enum):
+    """The only ticket categories. Triage (LLM and fallback), retrieval, rules and evals use these."""
+
     DELIVERY_DELAY = "delivery_delay"
-    CANCEL_ORDER = "cancel_order"
-    REQUEST_REFUND = "request_refund"
-    PAYMENT_PROBLEM = "payment_problem"
-    DUPLICATE_CHARGE = "duplicate_charge"
-    DAMAGED_PRODUCT = "damaged_product"
-    WRONG_PRODUCT = "wrong_product"
-    ACCOUNT_ISSUE = "account_issue"
-    PRODUCT_QUESTION = "product_question"
-    UNKNOWN = "unknown"
+    REFUND_REQUEST = "refund_request"
+    WRONG_ITEM = "wrong_item"  # wrong, damaged or missing item
+    BILLING_ISSUE = "billing_issue"
+    GENERAL_INQUIRY = "general_inquiry"
+
+
+class ResolutionAction(str, Enum):
+    """The only resolution actions a ticket can end with (besides escalation)."""
+
+    REFUND_SHIPPING_FEE = "refund_shipping_fee"
+    REVERSE_DUPLICATE_CHARGE = "reverse_duplicate_charge"
+    SEND_REPLACEMENT = "send_replacement"
+    FULL_REFUND = "full_refund"
+    PROVIDE_INFORMATION = "provide_information"
+    FOLLOW_UP = "follow_up"
 
 
 class Priority(str, Enum):

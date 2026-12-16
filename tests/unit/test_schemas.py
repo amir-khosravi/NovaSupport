@@ -288,8 +288,13 @@ class TestEnums:
         assert expected == actual
 
     def test_ticket_categories(self):
-        assert TicketCategory.DELIVERY_DELAY.value == "delivery_delay"
-        assert TicketCategory.DUPLICATE_CHARGE.value == "duplicate_charge"
+        assert {c.value for c in TicketCategory} == {
+            "delivery_delay",
+            "refund_request",
+            "wrong_item",
+            "billing_issue",
+            "general_inquiry",
+        }
 
     def test_task_status_terminal_states(self):
         assert TaskStatus.COMPLETED.value == "completed"

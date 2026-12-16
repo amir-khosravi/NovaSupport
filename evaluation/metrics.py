@@ -54,11 +54,9 @@ def score_result(case: EvalCase, result: EvalResult) -> EvalResult:
 
     result.category_correct = result.triage_category == case.expected_category
 
-    # action_correct: exact match OR the final action is semantically equivalent
-    # (e.g. "refund_shipping_fee" counts as a "process_refund" if expected)
-    action = result.final_action
-    expected = case.expected_action
-    result.action_correct = (action == expected) or _action_compatible(action, expected)
+    # Exact match only: actions come from one enum (streaming.schemas.ResolutionAction),
+    # and partial credit would hide wrong refunds behind "similar" actions.
+    result.action_correct = result.final_action == case.expected_action
 
     # response_quality: fraction of expected keywords present in response
     if case.response_keywords:
@@ -69,17 +67,6 @@ def score_result(case: EvalCase, result: EvalResult) -> EvalResult:
         result.response_quality = 1.0 if result.succeeded else 0.0
 
     return result
-
-
-def _action_compatible(actual: str, expected: str) -> bool:
-    """Allow semantically equivalent actions to be considered correct."""
-    refund_group = {"refund_shipping_fee", "process_refund", "full_refund", "partial_refund"}
-    replacement_group = {"replacement", "exchange", "resend"}
-    info_group = {"provide_info", "follow_up", "escalate"}
-    for group in (refund_group, replacement_group, info_group):
-        if actual in group and expected in group:
-            return True
-    return False
 
 
 # ── Aggregate metrics ─────────────────────────────────────────────────────────

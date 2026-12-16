@@ -18,7 +18,6 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pytest
 from tenacity import wait_none
 
 from apps.worker.registry import HandlerRegistry
@@ -163,8 +162,8 @@ class TestDeadLetterQueue:
         assert dlq_payload["worker_id"] == "test-worker"
         assert "failed_at" in dlq_payload
 
-    async def test_success_result_not_published_after_dlq(self):
-        """When DLQ path is taken, no COMPLETED/FAILED result is sent."""
+    async def test_failed_result_published_after_dlq(self):
+        """The orchestrator is told at once, instead of waiting for its 30 s timeout."""
         registry = HandlerRegistry()
 
         @registry.register(TaskType.TRIAGE_TICKET)
@@ -172,9 +171,13 @@ class TestDeadLetterQueue:
             raise ConnectionError("gone")
 
         svc = await _make_service(registry)
-        await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
+        command = _make_command(TaskType.TRIAGE_TICKET)
+        await svc._handle_record(_make_record(command))
 
-        svc._producer.send.assert_not_called()
+        svc._producer.send.assert_called_once()
+        result_arg: AgentResult = svc._producer.send.call_args[0][1]
+        assert result_arg.status == TaskStatus.FAILED
+        assert result_arg.correlation_id == command.correlation_id
 
     async def test_dlq_topic_key_is_workflow_id(self):
         """DLQ message key is the workflow_id for routing/compaction."""
@@ -198,6 +201,8 @@ class TestDeadLetterQueue:
 
 
 class TestNonRetryableErrors:
+    """A non-transient error would fail the same way on redelivery: report it and move on."""
+
     async def test_value_error_not_retried(self):
         """ValueError is not in _RETRYABLE — handler must be called exactly once."""
         registry = HandlerRegistry()
@@ -210,13 +215,11 @@ class TestNonRetryableErrors:
             raise ValueError("bad payload")
 
         svc = await _make_service(registry)
-        with pytest.raises(ValueError, match="bad payload"):
-            await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
+        await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
 
         assert call_count == 1  # no retries
 
     async def test_failed_result_published_for_non_retryable(self):
-        """A FAILED AgentResult is published before re-raising non-transient errors."""
         registry = HandlerRegistry()
 
         @registry.register(TaskType.TRIAGE_TICKET)
@@ -224,16 +227,15 @@ class TestNonRetryableErrors:
             raise KeyError("missing_field")
 
         svc = await _make_service(registry)
-        with pytest.raises(KeyError):
-            await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
+        await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
 
         svc._producer.send.assert_called_once()
         result_arg: AgentResult = svc._producer.send.call_args[0][1]
         assert result_arg.status == TaskStatus.FAILED
         assert "missing_field" in result_arg.error
 
-    async def test_no_dlq_for_non_retryable_error(self):
-        """Non-transient errors must NOT be sent to DLQ — caller should investigate."""
+    async def test_non_retryable_error_goes_to_dlq(self):
+        """The command is kept in the DLQ for investigation and replay, not silently skipped."""
         registry = HandlerRegistry()
 
         @registry.register(TaskType.TRIAGE_TICKET)
@@ -241,10 +243,11 @@ class TestNonRetryableErrors:
             raise RuntimeError("logic error")
 
         svc = await _make_service(registry)
-        with pytest.raises(RuntimeError):
-            await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
+        await svc._handle_record(_make_record(_make_command(TaskType.TRIAGE_TICKET)))
 
-        svc._producer.send_raw.assert_not_called()
+        svc._producer.send_raw.assert_called_once()
+        dlq_payload = json.loads(svc._producer.send_raw.call_args[0][1])
+        assert "logic error" in dlq_payload["error"]
 
 
 # ── 4. Idempotency — duplicate skip ──────────────────────────────────────────
