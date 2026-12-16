@@ -31,16 +31,59 @@ random.seed(42)
 # Reference data
 # ──────────────────────────────────────────────────────────────────────────────
 
-FIRST_NAMES = ["Alice", "Bob", "Carlos", "Diana", "Ethan", "Fatima", "George",
-               "Hannah", "Ivan", "Julia", "Kevin", "Laura", "Mohammed", "Nina",
-               "Oscar", "Paula", "Raj", "Sara", "Tom", "Uma"]
+FIRST_NAMES = [
+    "Alice",
+    "Bob",
+    "Carlos",
+    "Diana",
+    "Ethan",
+    "Fatima",
+    "George",
+    "Hannah",
+    "Ivan",
+    "Julia",
+    "Kevin",
+    "Laura",
+    "Mohammed",
+    "Nina",
+    "Oscar",
+    "Paula",
+    "Raj",
+    "Sara",
+    "Tom",
+    "Uma",
+]
 
-LAST_NAMES = ["Smith", "Johnson", "Garcia", "Brown", "Lee", "Patel", "Wilson",
-              "Martinez", "Taylor", "Anderson", "Thomas", "Jackson", "White",
-              "Harris", "Clark", "Lewis", "Walker", "Hall", "Young", "King"]
+LAST_NAMES = [
+    "Smith",
+    "Johnson",
+    "Garcia",
+    "Brown",
+    "Lee",
+    "Patel",
+    "Wilson",
+    "Martinez",
+    "Taylor",
+    "Anderson",
+    "Thomas",
+    "Jackson",
+    "White",
+    "Harris",
+    "Clark",
+    "Lewis",
+    "Walker",
+    "Hall",
+    "Young",
+    "King",
+]
 
 PRODUCTS = [
-    {"product_id": "P001", "name": "Wireless Headphones", "price": 89.99, "category": "Electronics"},
+    {
+        "product_id": "P001",
+        "name": "Wireless Headphones",
+        "price": 89.99,
+        "category": "Electronics",
+    },
     {"product_id": "P002", "name": "Running Shoes", "price": 64.99, "category": "Footwear"},
     {"product_id": "P003", "name": "Coffee Maker", "price": 49.99, "category": "Appliances"},
     {"product_id": "P004", "name": "Yoga Mat", "price": 29.99, "category": "Sports"},
@@ -52,8 +95,18 @@ PRODUCTS = [
 
 CARRIERS = ["FedEx", "UPS", "DHL", "USPS"]
 SHIPPING_METHODS = ["standard", "express"]
-CITIES = ["New York", "Los Angeles", "Chicago", "Houston", "Phoenix",
-          "Philadelphia", "San Antonio", "San Diego", "Dallas", "Austin"]
+CITIES = [
+    "New York",
+    "Los Angeles",
+    "Chicago",
+    "Houston",
+    "Phoenix",
+    "Philadelphia",
+    "San Antonio",
+    "San Diego",
+    "Dallas",
+    "Austin",
+]
 
 
 def make_id(prefix: str, n: int) -> str:
@@ -79,6 +132,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 # Generators
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def generate_customers(n: int = 20) -> list[dict]:
     customers = []
     for i in range(1, n + 1):
@@ -92,17 +146,19 @@ def generate_customers(n: int = 20) -> list[dict]:
         else:
             account_status = "active"
 
-        customers.append({
-            "customer_id": make_id("C", i),
-            "full_name": f"{first} {last}",
-            "email": f"{first.lower()}.{last.lower()}@example.com",
-            "account_status": account_status,
-            "preferred_language": random.choice(["en", "en", "en", "es", "fr"]),
-            "created_at": rand_date(
-                datetime(2022, 1, 1), datetime(2024, 6, 1)
-            ).strftime("%Y-%m-%d"),
-            "risk_flag": account_status == "flagged",
-        })
+        customers.append(
+            {
+                "customer_id": make_id("C", i),
+                "full_name": f"{first} {last}",
+                "email": f"{first.lower()}.{last.lower()}@example.com",
+                "account_status": account_status,
+                "preferred_language": random.choice(["en", "en", "en", "es", "fr"]),
+                "created_at": rand_date(datetime(2022, 1, 1), datetime(2024, 6, 1)).strftime(
+                    "%Y-%m-%d"
+                ),
+                "risk_flag": account_status == "flagged",
+            }
+        )
     return customers
 
 
@@ -147,30 +203,36 @@ def generate_orders(customers: list[dict], n: int = 50) -> tuple[list[dict], lis
         product = random.choice(PRODUCTS)
         qty = random.randint(1, 3)
         item_total = round(product["price"] * qty, 2)
-        shipping_fee = 12.99 if shipping_method == "express" else (0.0 if item_total >= 50 else 4.99)
+        shipping_fee = (
+            12.99 if shipping_method == "express" else (0.0 if item_total >= 50 else 4.99)
+        )
         total = round(item_total + shipping_fee, 2)
 
         order_id = make_id("ORD", i)
-        orders.append({
-            "order_id": order_id,
-            "customer_id": customer["customer_id"],
-            "order_date": order_date.strftime("%Y-%m-%d %H:%M:%S"),
-            "order_status": status,
-            "total_amount": total,
-            "currency": "USD",
-            "shipping_method": shipping_method,
-            "expected_delivery_date": expected.strftime("%Y-%m-%d"),
-            "actual_delivery_date": actual.strftime("%Y-%m-%d") if actual else None,
-        })
+        orders.append(
+            {
+                "order_id": order_id,
+                "customer_id": customer["customer_id"],
+                "order_date": order_date.strftime("%Y-%m-%d %H:%M:%S"),
+                "order_status": status,
+                "total_amount": total,
+                "currency": "USD",
+                "shipping_method": shipping_method,
+                "expected_delivery_date": expected.strftime("%Y-%m-%d"),
+                "actual_delivery_date": actual.strftime("%Y-%m-%d") if actual else None,
+            }
+        )
 
-        order_items.append({
-            "order_item_id": make_id("OI", i),
-            "order_id": order_id,
-            "product_id": product["product_id"],
-            "product_name": product["name"],
-            "quantity": qty,
-            "unit_price": product["price"],
-        })
+        order_items.append(
+            {
+                "order_item_id": make_id("OI", i),
+                "order_id": order_id,
+                "product_id": product["product_id"],
+                "product_name": product["name"],
+                "quantity": qty,
+                "unit_price": product["price"],
+            }
+        )
 
     return orders, order_items
 
@@ -193,17 +255,19 @@ def generate_payments(orders: list[dict]) -> list[dict]:
         # Orders 1-5: add a duplicate charge scenario for demo
         has_duplicate = i <= 3
 
-        payments.append({
-            "payment_id": make_id("PAY", i),
-            "order_id": order["order_id"],
-            "payment_status": pay_status,
-            "payment_method": random.choice(methods),
-            "payment_amount": order["total_amount"],
-            "shipping_fee": 12.99 if order["shipping_method"] == "express" else 4.99,
-            "paid_at": order["order_date"],
-            "refund_status": refund_status,
-            "duplicate_charge": has_duplicate,
-        })
+        payments.append(
+            {
+                "payment_id": make_id("PAY", i),
+                "order_id": order["order_id"],
+                "payment_status": pay_status,
+                "payment_method": random.choice(methods),
+                "payment_amount": order["total_amount"],
+                "shipping_fee": 12.99 if order["shipping_method"] == "express" else 4.99,
+                "paid_at": order["order_date"],
+                "refund_status": refund_status,
+                "duplicate_charge": has_duplicate,
+            }
+        )
 
     return payments
 
@@ -250,17 +314,19 @@ def generate_shipments(orders: list[dict]) -> list[dict]:
         carrier = random.choice(CARRIERS)
         tracking = f"{carrier[:2].upper()}{random.randint(100000000, 999999999)}"
 
-        shipments.append({
-            "shipment_id": make_id("SHP", i),
-            "order_id": order["order_id"],
-            "carrier": carrier,
-            "tracking_number": tracking,
-            "shipment_status": ship_status,
-            "last_location": last_location,
-            "shipped_at": shipped_at.strftime("%Y-%m-%d %H:%M:%S"),
-            "estimated_delivery_date": estimated.strftime("%Y-%m-%d"),
-            "delivered_at": delivered_at,
-        })
+        shipments.append(
+            {
+                "shipment_id": make_id("SHP", i),
+                "order_id": order["order_id"],
+                "carrier": carrier,
+                "tracking_number": tracking,
+                "shipment_status": ship_status,
+                "last_location": last_location,
+                "shipped_at": shipped_at.strftime("%Y-%m-%d %H:%M:%S"),
+                "estimated_delivery_date": estimated.strftime("%Y-%m-%d"),
+                "delivered_at": delivered_at,
+            }
+        )
 
     return shipments
 
@@ -275,24 +341,47 @@ def generate_tickets(orders: list[dict], customers: list[dict]) -> list[dict]:
         # (category, priority, message_template)
         # NOTE: delivery_delay messages are generated dynamically based on actual shipping_method
         ("delivery_delay", "high", "__dynamic__"),
-        ("delivery_delay", "medium",
-         "Where is my order {order_id}? The tracking hasn't updated in 5 days."),
-        ("request_refund", "high",
-         "I want a refund for order {order_id}. The item arrived damaged and I've already returned it."),
-        ("request_refund", "medium",
-         "I cancelled order {order_id} but haven't seen the refund yet. It's been a week."),
-        ("payment_problem", "high",
-         "I was charged twice for order {order_id}. Please investigate and refund the duplicate charge."),
-        ("payment_problem", "medium",
-         "My payment for order {order_id} failed but I can see a pending charge. Is this normal?"),
-        ("damaged_product", "high",
-         "The product in order {order_id} arrived broken. The packaging was clearly damaged during shipping."),
-        ("cancel_order", "low",
-         "Can I cancel order {order_id}? I placed it by mistake."),
-        ("account_issue", "low",
-         "I can't log in to my account. I'm trying to check the status of order {order_id}."),
-        ("product_question", "low",
-         "I want to know if the item in order {order_id} comes with a warranty."),
+        (
+            "delivery_delay",
+            "medium",
+            "Where is my order {order_id}? The tracking hasn't updated in 5 days.",
+        ),
+        (
+            "request_refund",
+            "high",
+            "I want a refund for order {order_id}. The item arrived damaged and I've already returned it.",
+        ),
+        (
+            "request_refund",
+            "medium",
+            "I cancelled order {order_id} but haven't seen the refund yet. It's been a week.",
+        ),
+        (
+            "payment_problem",
+            "high",
+            "I was charged twice for order {order_id}. Please investigate and refund the duplicate charge.",
+        ),
+        (
+            "payment_problem",
+            "medium",
+            "My payment for order {order_id} failed but I can see a pending charge. Is this normal?",
+        ),
+        (
+            "damaged_product",
+            "high",
+            "The product in order {order_id} arrived broken. The packaging was clearly damaged during shipping.",
+        ),
+        ("cancel_order", "low", "Can I cancel order {order_id}? I placed it by mistake."),
+        (
+            "account_issue",
+            "low",
+            "I can't log in to my account. I'm trying to check the status of order {order_id}.",
+        ),
+        (
+            "product_question",
+            "low",
+            "I want to know if the item in order {order_id} comes with a warranty.",
+        ),
     ]
 
     for i in range(1, 31):
@@ -304,9 +393,9 @@ def generate_tickets(orders: list[dict], customers: list[dict]) -> list[dict]:
         customer = customer_map[order["customer_id"]]
 
         order_date = datetime.strptime(order["order_date"], "%Y-%m-%d %H:%M:%S")
-        days_late = (datetime.now() - datetime.strptime(
-            order["expected_delivery_date"], "%Y-%m-%d"
-        )).days
+        days_late = (
+            datetime.now() - datetime.strptime(order["expected_delivery_date"], "%Y-%m-%d")
+        ).days
         days_late = max(days_late, 1)
 
         if msg_template == "__dynamic__":
@@ -328,17 +417,19 @@ def generate_tickets(orders: list[dict], customers: list[dict]) -> list[dict]:
 
         created = rand_date(order_date + timedelta(days=3), datetime.now())
 
-        tickets.append({
-            "ticket_id": make_id("TKT", i),
-            "customer_id": customer["customer_id"],
-            "order_id": order["order_id"],
-            "message": message,
-            "category": category,
-            "priority": priority,
-            "status": "open",
-            "created_at": created.strftime("%Y-%m-%d %H:%M:%S"),
-            "resolved_at": None,
-        })
+        tickets.append(
+            {
+                "ticket_id": make_id("TKT", i),
+                "customer_id": customer["customer_id"],
+                "order_id": order["order_id"],
+                "message": message,
+                "category": category,
+                "priority": priority,
+                "status": "open",
+                "created_at": created.strftime("%Y-%m-%d %H:%M:%S"),
+                "resolved_at": None,
+            }
+        )
 
     return tickets
 
@@ -346,6 +437,7 @@ def generate_tickets(orders: list[dict], customers: list[dict]) -> list[dict]:
 # ──────────────────────────────────────────────────────────────────────────────
 # Main
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     print("NovaSupport — Phase 1: Generating synthetic operational data\n")

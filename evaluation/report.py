@@ -25,7 +25,9 @@ def print_report(
     print("  NovaSupport Evaluation Report")
     print("=" * 80)
 
-    print(f"\n{'ID':<12} {'Category':>15} {'Action':>22} {'Cat✓':>5} {'Act✓':>5} {'Qual':>5} {'Time':>6}")
+    print(
+        f"\n{'ID':<12} {'Category':>15} {'Action':>22} {'Cat✓':>5} {'Act✓':>5} {'Qual':>5} {'Time':>6}"
+    )
     print("-" * 80)
 
     for r in results:
@@ -47,7 +49,9 @@ def print_report(
 
     print("-" * 80)
     print(f"\n  Cases             : {summary.total}")
-    print(f"  Completion rate   : {summary.completion_rate:.0%}  ({summary.succeeded}/{summary.total})")
+    print(
+        f"  Completion rate   : {summary.completion_rate:.0%}  ({summary.succeeded}/{summary.total})"
+    )
     print(f"  Triage accuracy   : {summary.triage_accuracy:.0%}")
     print(f"  Action accuracy   : {summary.action_accuracy:.0%}")
     print(f"  Response quality  : {summary.avg_response_quality:.0%}")

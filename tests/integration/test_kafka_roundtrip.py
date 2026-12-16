@@ -37,6 +37,7 @@ TEST_GROUP = "test-consumer-group"
 async def _ensure_topic(name: str) -> None:
     """Create test topic if it doesn't exist (Redpanda allows auto-create via admin)."""
     from aiokafka.admin import AIOKafkaAdminClient, NewTopic
+
     admin = AIOKafkaAdminClient(bootstrap_servers=BOOTSTRAP)
     await admin.start()
     try:
@@ -100,8 +101,8 @@ async def setup_test_topic():
 
 # ──────────────────────────────────────────────────────────────────────────────
 
-class TestKafkaRoundtrip:
 
+class TestKafkaRoundtrip:
     async def test_ticket_created_roundtrip(self):
         """TicketCreatedEvent survives serialize → Kafka → deserialize."""
         event = TicketCreatedEvent(
@@ -200,6 +201,4 @@ class TestKafkaRoundtrip:
             await producer.stop()
 
         # All messages with same key must land on same partition
-        assert len(partitions_seen) == 1, (
-            f"Expected 1 partition, got {partitions_seen}"
-        )
+        assert len(partitions_seen) == 1, f"Expected 1 partition, got {partitions_seen}"

@@ -49,7 +49,8 @@ def _recreate_collection(client: QdrantClient) -> None:
     )
     logger.info(
         "Created collection '%s'  dim=%d  distance=COSINE",
-        COLLECTION_NAME, EMBEDDING_DIM,
+        COLLECTION_NAME,
+        EMBEDDING_DIM,
     )
 
 
@@ -69,7 +70,9 @@ def index_policies(
         _recreate_collection(client)
 
     chunks = load_all_chunks(knowledge_dir)
-    logger.info("Loaded %d chunks from %d files", len(chunks), len(list(knowledge_dir.glob("*.md"))))
+    logger.info(
+        "Loaded %d chunks from %d files", len(chunks), len(list(knowledge_dir.glob("*.md")))
+    )
 
     # Embed in batches
     texts = [c["text"] for c in chunks]
@@ -87,11 +90,11 @@ def index_policies(
             id=i,
             vector=vector,
             payload={
-                "chunk_id":    chunk["chunk_id"],
-                "policy_id":   chunk["policy_id"],
-                "title":       chunk["title"],
-                "section":     chunk["section"],
-                "text":        chunk["text"],
+                "chunk_id": chunk["chunk_id"],
+                "policy_id": chunk["policy_id"],
+                "title": chunk["title"],
+                "section": chunk["section"],
+                "text": chunk["text"],
                 "source_file": chunk["source_file"],
             },
         )
@@ -107,6 +110,7 @@ def index_policies(
 
 if __name__ == "__main__":
     import sys
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     n = index_policies()
     print(f"\nIndexed {n} policy chunks into Qdrant collection '{COLLECTION_NAME}'")

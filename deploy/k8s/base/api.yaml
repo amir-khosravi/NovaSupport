@@ -25,6 +25,9 @@ spec:
         prometheus.io/port: "8000"
         prometheus.io/path: /metrics
     spec:
+      # Service links would inject env vars such as API_PORT=tcp://… that clash
+      # with our settings (API_PORT must be an integer).
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001

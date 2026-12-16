@@ -24,8 +24,8 @@ def _make_command(task_type: TaskType, payload: dict | None = None) -> AgentComm
 
 # ── HandlerRegistry mechanics ─────────────────────────────────────────────────
 
-class TestHandlerRegistry:
 
+class TestHandlerRegistry:
     def test_register_and_dispatch(self):
         reg = HandlerRegistry()
 
@@ -43,6 +43,7 @@ class TestHandlerRegistry:
             return {}
 
         with pytest.raises(ValueError, match="already registered"):
+
             @reg.register(TaskType.QUALITY_CHECK)
             async def h2(cmd: AgentCommand) -> dict:
                 return {}
@@ -68,8 +69,8 @@ class TestHandlerRegistry:
 
 # ── Default registry has all 9 handlers ──────────────────────────────────────
 
-class TestDefaultRegistry:
 
+class TestDefaultRegistry:
     def test_all_task_types_registered(self):
         registered = set(default_registry.registered_types)
         expected = {t.value for t in TaskType}
@@ -78,8 +79,8 @@ class TestDefaultRegistry:
 
 # ── Individual handler outputs ────────────────────────────────────────────────
 
-class TestTriageHandler:
 
+class TestTriageHandler:
     async def test_express_delay_classified_correctly(self):
         cmd = _make_command(
             TaskType.TRIAGE_TICKET,
@@ -110,7 +111,6 @@ class TestTriageHandler:
 
 
 class TestGetOrderHandler:
-
     async def test_returns_order_dict(self):
         cmd = _make_command(
             TaskType.GET_ORDER,
@@ -123,7 +123,6 @@ class TestGetOrderHandler:
 
 
 class TestGetShipmentHandler:
-
     async def test_returns_shipment_with_delay(self):
         cmd = _make_command(
             TaskType.GET_SHIPMENT,
@@ -156,7 +155,6 @@ class TestRetrievePolicyHandler:
 
 
 class TestResolveTicketHandler:
-
     async def test_delayed_order_triggers_refund_action(self):
         cmd = _make_command(
             TaskType.RESOLVE_TICKET,
@@ -188,7 +186,6 @@ class TestResolveTicketHandler:
 
 
 class TestGenerateResponseHandler:
-
     async def test_refund_action_produces_refund_text(self):
         cmd = _make_command(
             TaskType.GENERATE_RESPONSE,
@@ -221,7 +218,6 @@ class TestGenerateResponseHandler:
 
 
 class TestQualityCheckHandler:
-
     async def test_high_confidence_passes(self):
         cmd = _make_command(
             TaskType.QUALITY_CHECK,

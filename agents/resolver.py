@@ -37,10 +37,11 @@ class ResolverResult(BaseModel):
     )
 
 
-_PROMPT = ChatPromptTemplate.from_messages([
-    (
-        "system",
-        """You are a customer support resolution specialist for NovaSupport.
+_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """You are a customer support resolution specialist for NovaSupport.
 Your goal is to RESOLVE issues autonomously using the FACTS provided — do not rely solely on the category label.
 Only use follow_up when the situation is truly impossible to decide from the available information.
 
@@ -91,10 +92,10 @@ Policy passages:
 {policy_text}
 
 Customer tier: {customer_tier}""",
-    ),
-    (
-        "human",
-        """Ticket facts:
+        ),
+        (
+            "human",
+            """Ticket facts:
 - Customer message: "{message}"
 - Triage category: {category}
 - Days delayed: {days_delayed}
@@ -105,8 +106,9 @@ Customer tier: {customer_tier}""",
 - Customer tier: {customer_tier}
 
 Apply the decision rules based on the FACTS above and determine the resolution.""",
-    ),
-])
+        ),
+    ]
+)
 
 
 def _llm():
@@ -128,8 +130,7 @@ def _format_policy(sources: list[dict]) -> str:
     if not sources:
         return "No policy passages retrieved."
     return "\n".join(
-        f"[{s.get('policy_id', 'policy')}] {s.get('passage', '')}"
-        for s in sources[:3]
+        f"[{s.get('policy_id', 'policy')}] {s.get('passage', '')}" for s in sources[:3]
     )
 
 
@@ -146,14 +147,16 @@ async def resolve_ticket(
 ) -> ResolverResult:
     """Determine resolution action using Claude. Raises ValueError if API key missing."""
     chain = _PROMPT | _llm().with_structured_output(ResolverResult)
-    return await chain.ainvoke({
-        "category": category,
-        "message": message,
-        "days_delayed": days_delayed,
-        "shipping_fee": shipping_fee,
-        "shipping_method": shipping_method,
-        "order_total": order_total,
-        "shipment_status": shipment_status,
-        "policy_text": _format_policy(policy_sources),
-        "customer_tier": customer_tier,
-    })
+    return await chain.ainvoke(
+        {
+            "category": category,
+            "message": message,
+            "days_delayed": days_delayed,
+            "shipping_fee": shipping_fee,
+            "shipping_method": shipping_method,
+            "order_total": order_total,
+            "shipment_status": shipment_status,
+            "policy_text": _format_policy(policy_sources),
+            "customer_tier": customer_tier,
+        }
+    )

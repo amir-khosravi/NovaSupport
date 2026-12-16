@@ -19,8 +19,8 @@ import time
 logger = logging.getLogger(__name__)
 
 _CHANNEL = "novasupport:wf:{wf}:steps"
-_LIST    = "novasupport:wf:{wf}:events"
-_TTL     = 3600  # 1 hour
+_LIST = "novasupport:wf:{wf}:events"
+_TTL = 3600  # 1 hour
 
 
 async def emit_step(
@@ -45,15 +45,17 @@ async def emit_step(
     if redis is None:
         return
     try:
-        payload = json.dumps({
-            "step":  step,
-            "label": label,
-            "data":  data,
-            "ts":    round(time.time(), 3),
-            "done":  done,
-        })
+        payload = json.dumps(
+            {
+                "step": step,
+                "label": label,
+                "data": data,
+                "ts": round(time.time(), 3),
+                "done": done,
+            }
+        )
         channel = _CHANNEL.format(wf=workflow_id)
-        lst     = _LIST.format(wf=workflow_id)
+        lst = _LIST.format(wf=workflow_id)
         async with redis.pipeline(transaction=False) as pipe:
             pipe.publish(channel, payload)
             pipe.rpush(lst, payload)

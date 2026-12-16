@@ -31,7 +31,7 @@ class WorkflowRecord:
     ticket_id: str
     customer_id: str | None = None
     order_id: str | None = None
-    status: str = "running"             # running | completed | escalated | failed
+    status: str = "running"  # running | completed | escalated | failed
     category: str | None = None
     recommended_action: str | None = None
     refund_amount: float = 0.0
@@ -121,12 +121,11 @@ class WorkflowRepository:
             )
             logger.debug(
                 "WorkflowRepository.save  wf=%s  status=%s",
-                record.workflow_id, record.status,
+                record.workflow_id,
+                record.status,
             )
         except Exception as exc:
-            logger.warning(
-                "WorkflowRepository.save failed wf=%s: %s", record.workflow_id, exc
-            )
+            logger.warning("WorkflowRepository.save failed wf=%s: %s", record.workflow_id, exc)
 
     # ── read ──────────────────────────────────────────────────────────────────
 
@@ -165,9 +164,7 @@ class WorkflowRepository:
             )
             return None
 
-    async def list_by_status(
-        self, status: str, limit: int = 50
-    ) -> list[WorkflowRecord]:
+    async def list_by_status(self, status: str, limit: int = 50) -> list[WorkflowRecord]:
         """Return up to `limit` workflows with the given status, newest first."""
         if self._pool is None:
             return []
@@ -184,13 +181,12 @@ class WorkflowRepository:
             )
             return [_row_to_record(r) for r in rows]
         except Exception as exc:
-            logger.warning(
-                "WorkflowRepository.list_by_status failed status=%s: %s", status, exc
-            )
+            logger.warning("WorkflowRepository.list_by_status failed status=%s: %s", status, exc)
             return []
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
+
 
 def _row_to_record(row: Any) -> WorkflowRecord:
     state = row["state_json"]

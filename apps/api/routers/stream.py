@@ -22,10 +22,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["stream"])
 
-_CHANNEL    = "novasupport:wf:{wf}:steps"
-_LIST       = "novasupport:wf:{wf}:events"
-_TIMEOUT    = 300    # max seconds to keep SSE connection open
-_HEARTBEAT  = 15     # send a comment every N seconds to prevent proxy timeouts
+_CHANNEL = "novasupport:wf:{wf}:steps"
+_LIST = "novasupport:wf:{wf}:events"
+_TIMEOUT = 300  # max seconds to keep SSE connection open
+_HEARTBEAT = 15  # send a comment every N seconds to prevent proxy timeouts
 
 
 @router.get(
@@ -44,7 +44,7 @@ async def stream_workflow(
             return
 
         channel = _CHANNEL.format(wf=workflow_id)
-        lst     = _LIST.format(wf=workflow_id)
+        lst = _LIST.format(wf=workflow_id)
 
         # ── Replay already-stored events (handles late connections) ────────────
         try:
@@ -58,7 +58,7 @@ async def stream_workflow(
             yield _sse(text, raw=True)
             try:
                 if json.loads(text).get("done"):
-                    return   # workflow already finished — nothing more to stream
+                    return  # workflow already finished — nothing more to stream
             except Exception:
                 pass
 
@@ -71,9 +71,9 @@ async def stream_workflow(
             yield _sse({"error": f"Subscribe failed: {exc}", "done": True})
             return
 
-        loop     = asyncio.get_running_loop()
+        loop = asyncio.get_running_loop()
         deadline = loop.time() + _TIMEOUT
-        last_hb  = loop.time()
+        last_hb = loop.time()
 
         try:
             while loop.time() < deadline:
@@ -100,7 +100,7 @@ async def stream_workflow(
                 if message["type"] != "message":
                     continue
 
-                raw  = message["data"]
+                raw = message["data"]
                 text = raw.decode() if isinstance(raw, bytes) else raw
                 yield _sse(text, raw=True)
 

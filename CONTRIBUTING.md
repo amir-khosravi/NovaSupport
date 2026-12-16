@@ -1,111 +1,71 @@
-# NovaSupport — Event-Driven Multi-Agent E-Commerce Support Platform
+# NovaSupport
 
-## Project Overview
-Event-driven agentic AI platform. Each support ticket flows through Kafka topics; agents (triage, resolver, responder) communicate only via messages — never directly.
+Event-driven support platform for e-commerce tickets. A FastAPI service takes tickets,
+a LangGraph orchestrator drives each ticket through steps, and Kafka workers run those
+steps (Claude for language, PostgreSQL through MCP for order data, Qdrant for policy RAG).
 
-## Quick Start (Development Mode)
+This file holds the rules for changing the code. How to run the system for a demo is in
+`README.md`; design decisions and their reasons are in `docs/adr/`.
 
-### Step 1 — Start Infrastructure (Docker)
-Run once; containers persist across reboots.
-```powershell
-docker compose up -d redpanda postgres redis qdrant
-```
-Or if already running, just verify:
-```powershell
-docker ps
-```
-Expected containers: `novasupport-kafka`, `novasupport-postgres`, `novasupport-redis`, `novasupport-qdrant`
+## Commands
 
-### Step 2 — Seed & Index (first time or after reset)
-```powershell
-python scripts/seed_database.py        # PostgreSQL: customers, orders, payments, shipments
-python infrastructure/kafka/create_topics.py   # Kafka: 7 topics
-python -m rag.indexer                  # Qdrant: 73 policy chunks
-```
+Use `uv`. Never `pip install` into the project.
 
-### Step 3 — Start Kafka UI (optional, visual inspection)
-```powershell
-docker run -d --name novasupport-kafka-ui --network novasupport_novasupport -p 8080:8080 -e KAFKA_BROKERS=redpanda:9092 redpandadata/console:v2.5.2
-```
-Then open http://localhost:8080
+| Task | Command |
+|---|---|
+| Install | `uv sync --extra dev` |
+| Lint and format check | `uv run ruff check . && uv run ruff format --check .` |
+| Type check | `uv run mypy` |
+| Unit tests (no network, no Docker) | `uv run pytest tests/unit -q` |
+| One test | `uv run pytest tests/unit/test_api.py::test_name -q` |
+| Integration tests (needs `docker compose up -d redpanda postgres redis qdrant`) | `uv run pytest tests/integration -m integration` |
+| Whole stack | `docker compose up -d --build`, then http://localhost:8000 |
+| Pre-commit hooks | `uv run pre-commit install` once; they run on every commit |
 
-### Step 4 — Start Application Services (4 separate terminals)
+## Layout
 
-**Terminal 1 — MCP Server** (operational data from PostgreSQL)
-```powershell
-python -m mcp_servers.operational_data.server
-```
-Runs on http://localhost:8001
+| Path | What lives there |
+|---|---|
+| `apps/api/` | FastAPI intake, SSE stream, static UI |
+| `apps/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
+| `apps/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
+| `agents/` | Claude calls: triage, resolver, responder |
+| `streaming/` | Kafka event schemas, producer, consumer |
+| `rag/` | Chunker, embedder, Qdrant indexer and retriever |
+| `mcp_servers/` | MCP server and client for operational data |
+| `persistence/` | Workflow state repository (PostgreSQL) |
+| `config/settings.py` | All settings, read from environment |
+| `deploy/` | Kustomize manifests, Terraform for Azure |
+| `docs/adr/` | Architecture decision records |
 
-**Terminal 2 — API + UI**
-```powershell
-uvicorn apps.api.main:app --reload
-```
-Runs on http://localhost:8000 — open this in the browser
+## Architecture rules
 
-**Terminal 3 — Orchestrator** (LangGraph workflow coordinator)
-```powershell
-python -m apps.orchestrator
-```
+- Services communicate only through Kafka events defined in `streaming/schemas.py`. Changing
+  an event means bumping `schema_version` and keeping consumers able to read the old shape.
+- Every ticket must end in exactly one terminal state (completed, escalated or failed), saved
+  in PostgreSQL and announced on the SSE stream. A code path that can leave a ticket hanging is a bug.
+- No fake or mock data outside `tests/`. When a lookup fails or returns nothing, the ticket escalates.
+- The customer on a ticket must own the order on that ticket. Check it against the database.
+- Money is `Decimal` in new code, never `float`.
+- Read settings only through `config.settings.settings`; no `os.environ` reads elsewhere.
+- Logs carry `workflow_id` and `ticket_id`. Never log emails, names, or message bodies.
 
-**Terminal 4 — Worker** (task executors: triage, resolve, respond)
-```powershell
-python -m apps.worker --id worker-1 --count 3
-```
+## Direction (in progress, see the plan in the project)
 
-## Service Map
+New code should move toward these; do not add code that moves away from them.
 
-| Service       | Port  | Purpose                                      |
-|---------------|-------|----------------------------------------------|
-| UI / API      | 8000  | Browser interface + REST endpoints           |
-| MCP Server    | 8001  | PostgreSQL queries via MCP protocol          |
-| Kafka (ext)   | 9094  | Event bus — all agent communication          |
-| Kafka UI      | 8080  | Visual topic/message inspector               |
-| PostgreSQL    | 5432  | Customer, order, payment, shipment data      |
-| Redis         | 6379  | SSE pub/sub + worker idempotency             |
-| Qdrant        | 6333  | Vector search for policy RAG                 |
+- The LLM extracts facts and writes replies; deterministic, unit-tested Python decides the action
+  and the refund amount.
+- Workflow state is durable (LangGraph checkpointer in PostgreSQL), so any orchestrator replica
+  can continue any ticket.
+- Source moves to a `src/novasupport/` package layout.
 
-## Kafka Topics
+## Working conventions
 
-| Topic                  | Producer        | Consumer        | Purpose                        |
-|------------------------|-----------------|-----------------|--------------------------------|
-| `ticket.created`       | API             | Orchestrator    | New support ticket event       |
-| `agent.commands`       | Orchestrator    | Workers         | Task dispatch to agents        |
-| `agent.results`        | Workers         | Orchestrator    | Task completion results        |
-| `ticket.completed`     | Orchestrator    | —               | Resolved ticket events         |
-| `ticket.escalated`     | Orchestrator    | —               | Escalated ticket events        |
-| `agent.commands.retry` | Worker          | Workers         | Retry queue                    |
-| `agent.commands.dlq`   | Worker          | —               | Dead letter queue              |
-
-## Ticket Pipeline (per ticket)
-```
-Browser → API → ticket.created → Orchestrator (LangGraph)
-  └─ triage_ticket    → agent.commands → Worker → agent.results
-  └─ get_order        ┐
-  └─ get_shipment     ├─ parallel (MCP → PostgreSQL)
-  └─ get_customer     ┘
-  └─ retrieve_policy  → Qdrant vector search (real policy docs)
-  └─ resolve_ticket   → Claude LLM → action + confidence
-  └─ generate_response→ Claude LLM → customer-facing text
-  └─ quality_check    → confidence >= 0.75 → approved / escalate
-  └─ SSE events → Redis pub/sub → Browser (real-time steps)
-```
-
-## Key Files
-
-| File                              | Purpose                                      |
-|-----------------------------------|----------------------------------------------|
-| `agents/triage.py`                | LLM triage: category + priority              |
-| `agents/resolver.py`              | LLM resolver: action + confidence (6 types) |
-| `agents/responder.py`             | LLM response generator                       |
-| `apps/orchestrator/graph.py`      | LangGraph workflow definition                |
-| `apps/worker/handlers.py`         | Task handlers + fallbacks                    |
-| `apps/api/routers/stream.py`      | SSE streaming (Redis pub/sub)                |
-| `rag/retriever.py`                | Qdrant search via httpx (bypasses client v1.18 bug) |
-| `mcp_servers/operational_data/`   | MCP server for PostgreSQL queries            |
-
-## Notes
-- RAG retriever uses direct httpx calls to `/points/search` (not qdrant-client) — qdrant-client v1.18 maps search() to `/points/query` which is unsupported on server v1.9.4
-- Worker fallback: if LLM unavailable, rule-based logic runs with per-category confidence
-- Escalation only triggers when: required fields missing OR confidence < 0.75
-- MCP data is real PostgreSQL (Alice Smith, VIP, express, 26-day delay, $24.99 fee)
+- One concern per pull request. Branch names: `feat/…`, `fix/…`, `chore/…`, `docs/…`.
+- Conventional commit messages (`fix(orchestrator): persist workflow state`).
+- Bug fixes start with a failing test that reproduces the bug.
+- A change to a prompt or model needs an evaluation run attached to the pull request.
+- A significant design choice gets an ADR in `docs/adr/` (copy `docs/adr/template.md`).
+- Keep `README.md` true: it must not claim anything the code does not do.
+- Definition of done: CI green (lint, format, types, unit and integration tests), docs updated.

@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 def _server_url() -> str:
     try:
         from config.settings import settings
+
         return settings.mcp.operational_data_url
     except AttributeError:
         return "http://localhost:8001/sse"
@@ -30,18 +31,20 @@ class OperationalDataClient:
     async def _call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict:
         from mcp import ClientSession
         from mcp.client.sse import sse_client
+        from mcp.types import TextContent
 
         async with sse_client(self._url) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool(tool_name, arguments)
                 if result.isError:
-                    raise RuntimeError(
-                        f"MCP tool {tool_name!r} returned error: {result.content}"
-                    )
+                    raise RuntimeError(f"MCP tool {tool_name!r} returned error: {result.content}")
                 if not result.content:
                     raise RuntimeError(f"MCP tool {tool_name!r} returned empty content")
-                return json.loads(result.content[0].text)
+                first = result.content[0]
+                if not isinstance(first, TextContent):
+                    raise RuntimeError(f"MCP tool {tool_name!r} returned non-text content")
+                return json.loads(first.text)
 
     async def get_customer(self, customer_id: str) -> dict:
         return await self._call_tool("get_customer", {"customer_id": customer_id})

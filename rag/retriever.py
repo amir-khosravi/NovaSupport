@@ -36,6 +36,7 @@ def _qdrant_url() -> str:
 
 def _extract_passage(text: str, max_chars: int = MAX_PASSAGE_CHARS) -> str:
     import re
+
     text = re.sub(r"\|[-:]+\|[-:\s|]+", "", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     lines = text.strip().splitlines()
@@ -73,11 +74,7 @@ def search(
         "with_payload": True,
     }
     if filter_policy_ids:
-        payload["filter"] = {
-            "must": [
-                {"key": "policy_id", "match": {"any": filter_policy_ids}}
-            ]
-        }
+        payload["filter"] = {"must": [{"key": "policy_id", "match": {"any": filter_policy_ids}}]}
 
     url = f"{_qdrant_url()}/collections/{COLLECTION_NAME}/points/search"
     response = httpx.post(url, json=payload, timeout=10.0)
@@ -88,18 +85,21 @@ def search(
     results = []
     for hit in hits:
         p = hit.get("payload") or {}
-        results.append({
-            "policy_id":       p.get("policy_id", "unknown"),
-            "title":           p.get("title", ""),
-            "section":         p.get("section", ""),
-            "passage":         _extract_passage(p.get("text", "")),
-            "relevance_score": round(float(hit.get("score", 0.0)), 4),
-            "chunk_id":        p.get("chunk_id", ""),
-        })
+        results.append(
+            {
+                "policy_id": p.get("policy_id", "unknown"),
+                "title": p.get("title", ""),
+                "section": p.get("section", ""),
+                "passage": _extract_passage(p.get("text", "")),
+                "relevance_score": round(float(hit.get("score", 0.0)), 4),
+                "chunk_id": p.get("chunk_id", ""),
+            }
+        )
 
     logger.debug(
         "RAG search query=%r  hits=%d  top_score=%.3f",
-        query[:60], len(results),
+        query[:60],
+        len(results),
         results[0]["relevance_score"] if results else 0.0,
     )
     return results
@@ -120,15 +120,15 @@ class PolicyRetriever:
                 if shipping_method == "express"
                 else "delivery delayed late shipment customer rights"
             ),
-            "refund_request":    "refund policy eligibility how to request money back",
-            "request_refund":    "refund policy eligibility how to request money back",
-            "wrong_item":        "wrong item received incorrect product return exchange",
-            "billing_issue":     "payment problem billing duplicate charge investigation",
-            "duplicate_charge":  "duplicate charge double billing payment refund",
-            "damaged_product":   "damaged product arrived broken return replacement",
-            "cancel_order":      "order cancellation policy how to cancel refund",
-            "account_issue":     "account login security password reset",
-            "general_inquiry":   "customer support policy help contact",
+            "refund_request": "refund policy eligibility how to request money back",
+            "request_refund": "refund policy eligibility how to request money back",
+            "wrong_item": "wrong item received incorrect product return exchange",
+            "billing_issue": "payment problem billing duplicate charge investigation",
+            "duplicate_charge": "duplicate charge double billing payment refund",
+            "damaged_product": "damaged product arrived broken return replacement",
+            "cancel_order": "order cancellation policy how to cancel refund",
+            "account_issue": "account login security password reset",
+            "general_inquiry": "customer support policy help contact",
         }
 
         query = category_queries.get(
@@ -138,6 +138,8 @@ class PolicyRetriever:
 
         logger.info(
             "RAG retrieve  category=%s  shipping=%s  query=%r",
-            category, shipping_method, query,
+            category,
+            shipping_method,
+            query,
         )
         return search(query, top_k=top_k)

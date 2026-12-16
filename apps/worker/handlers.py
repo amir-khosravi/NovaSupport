@@ -27,12 +27,14 @@ registry = HandlerRegistry()
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
+
 async def _think(seconds: float = 0.15) -> None:
     """Simulate async processing time."""
     await asyncio.sleep(seconds)
 
 
 # ── handlers ─────────────────────────────────────────────────────────────────
+
 
 @registry.register(TaskType.TRIAGE_TICKET)
 async def handle_triage(cmd: AgentCommand) -> dict:
@@ -47,7 +49,9 @@ async def handle_triage(cmd: AgentCommand) -> dict:
         result = await triage_ticket(message)
         logger.info(
             "Triage (LLM) ticket=%s category=%s priority=%s",
-            cmd.ticket_id, result.category, result.priority,
+            cmd.ticket_id,
+            result.category,
+            result.priority,
         )
         return {
             "category": result.category,
@@ -75,7 +79,9 @@ async def handle_triage(cmd: AgentCommand) -> dict:
 
     logger.info(
         "Triage (keyword) ticket=%s category=%s priority=%s",
-        cmd.ticket_id, category, priority,
+        cmd.ticket_id,
+        category,
+        priority,
     )
     return {
         "category": category,
@@ -166,7 +172,9 @@ async def handle_get_order(cmd: AgentCommand) -> dict:
             "order_total": 124.99,
             "shipping_fee": 24.99,
             "currency": "CAD",
-            "items": [{"product_id": "P-001", "name": "Wireless Headphones", "qty": 1, "price": 124.99}],
+            "items": [
+                {"product_id": "P-001", "name": "Wireless Headphones", "qty": 1, "price": 124.99}
+            ],
             "data_source": "mock_mcp",
         }
 
@@ -288,7 +296,10 @@ async def handle_retrieve_policy(cmd: AgentCommand) -> dict:
 
     logger.info(
         "Policy retrieved category=%s shipping=%s sources=%d method=%s",
-        category, shipping_method, len(sources), retrieval_method,
+        category,
+        shipping_method,
+        len(sources),
+        retrieval_method,
     )
     return {
         "category": category,
@@ -330,7 +341,10 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
         )
         logger.info(
             "Resolved (LLM) ticket=%s action=%s refund=%.2f confidence=%.2f",
-            cmd.ticket_id, result.recommended_action, result.refund_amount, result.confidence,
+            cmd.ticket_id,
+            result.recommended_action,
+            result.refund_amount,
+            result.confidence,
         )
         return {
             "recommended_action": result.recommended_action,
@@ -373,7 +387,9 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
         confidence = 0.65
         notes = "Complex case — requires specialist review."
 
-    logger.info("Resolved (rule) ticket=%s action=%s refund=%.2f", cmd.ticket_id, action, refund_amount)
+    logger.info(
+        "Resolved (rule) ticket=%s action=%s refund=%.2f", cmd.ticket_id, action, refund_amount
+    )
     return {
         "recommended_action": action,
         "refund_amount": refund_amount,

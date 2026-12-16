@@ -21,6 +21,7 @@ from persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
+
 def _mock_pool() -> MagicMock:
     pool = MagicMock()
     pool.execute = AsyncMock(return_value=None)
@@ -67,8 +68,8 @@ def _make_db_row(record: WorkflowRecord) -> MagicMock:
 
 # ── save() ────────────────────────────────────────────────────────────────────
 
-class TestSave:
 
+class TestSave:
     async def test_save_calls_execute_once(self):
         pool = _mock_pool()
         repo = WorkflowRepository(pool)
@@ -131,8 +132,8 @@ class TestSave:
 
 # ── get() ─────────────────────────────────────────────────────────────────────
 
-class TestGet:
 
+class TestGet:
     async def test_get_returns_none_when_not_found(self):
         pool = _mock_pool()
         pool.fetchrow = AsyncMock(return_value=None)
@@ -184,8 +185,8 @@ class TestGet:
 
 # ── list_by_status() ──────────────────────────────────────────────────────────
 
-class TestListByStatus:
 
+class TestListByStatus:
     async def test_returns_empty_list_when_no_rows(self):
         pool = _mock_pool()
         pool.fetch = AsyncMock(return_value=[])
@@ -194,10 +195,7 @@ class TestListByStatus:
         assert result == []
 
     async def test_returns_multiple_records(self):
-        records = [
-            _make_record(workflow_id=f"WF-{i}", status="completed")
-            for i in range(3)
-        ]
+        records = [_make_record(workflow_id=f"WF-{i}", status="completed") for i in range(3)]
         pool = _mock_pool()
         pool.fetch = AsyncMock(return_value=[_make_db_row(r) for r in records])
         repo = WorkflowRepository(pool)
@@ -228,6 +226,7 @@ class TestListByStatus:
 
 
 # ── graph integration ─────────────────────────────────────────────────────────
+
 
 class TestGraphIntegration:
     """

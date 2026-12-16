@@ -1,4 +1,5 @@
 """Quick benchmark: measure full workflow latency with parallel fetch_context."""
+
 import asyncio
 import sys
 import time
@@ -26,8 +27,10 @@ async def bench() -> None:
     tasks = []
     for i in range(3):
         w = WorkerService(
-            f"bw-{i}", registry,
-            group_id=wg, bootstrap_servers=BOOTSTRAP,
+            f"bw-{i}",
+            registry,
+            group_id=wg,
+            bootstrap_servers=BOOTSTRAP,
             auto_offset_reset="latest",
         )
         await w.start()

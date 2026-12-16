@@ -24,6 +24,7 @@ from mcp_servers.operational_data.server import (
 
 def _asyncpg_dsn() -> str:
     from config.settings import settings
+
     return settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")
 
 
@@ -36,8 +37,8 @@ async def pool():
 
 # ── customer ──────────────────────────────────────────────────────────────────
 
-class TestQueryCustomer:
 
+class TestQueryCustomer:
     async def test_returns_alice_smith(self, pool):
         result = await query_customer(pool, "C-0001")
         assert result["customer_id"] == "C-0001"
@@ -57,8 +58,8 @@ class TestQueryCustomer:
 
 # ── order ─────────────────────────────────────────────────────────────────────
 
-class TestQueryOrder:
 
+class TestQueryOrder:
     async def test_returns_ord0001_express(self, pool):
         result = await query_order(pool, "ORD-0001")
         assert result["order_id"] == "ORD-0001"
@@ -67,7 +68,9 @@ class TestQueryOrder:
 
     async def test_includes_shipping_fee_from_payments(self, pool):
         result = await query_order(pool, "ORD-0001")
-        assert float(result["shipping_fee"]) == pytest.approx(24.99)
+        assert float(result["shipping_fee"]) == pytest.approx(
+            12.99
+        )  # express fee in generate_operational_data.py
 
     async def test_includes_items(self, pool):
         result = await query_order(pool, "ORD-0001")
@@ -83,8 +86,8 @@ class TestQueryOrder:
 
 # ── payment ───────────────────────────────────────────────────────────────────
 
-class TestQueryPayment:
 
+class TestQueryPayment:
     async def test_returns_completed_payment(self, pool):
         result = await query_payment(pool, "ORD-0001")
         assert result["order_id"] == "ORD-0001"
@@ -93,7 +96,9 @@ class TestQueryPayment:
 
     async def test_shipping_fee_matches_order(self, pool):
         result = await query_payment(pool, "ORD-0001")
-        assert float(result["shipping_fee"]) == pytest.approx(24.99)
+        assert float(result["shipping_fee"]) == pytest.approx(
+            12.99
+        )  # express fee in generate_operational_data.py
 
     async def test_duplicate_charge_flag(self, pool):
         result = await query_payment(pool, "ORD-0001")
@@ -107,8 +112,8 @@ class TestQueryPayment:
 
 # ── shipment ──────────────────────────────────────────────────────────────────
 
-class TestQueryShipment:
 
+class TestQueryShipment:
     async def test_returns_delayed_shipment(self, pool):
         result = await query_shipment(pool, "ORD-0001")
         assert result["order_id"] == "ORD-0001"

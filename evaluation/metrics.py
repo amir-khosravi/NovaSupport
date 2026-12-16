@@ -84,6 +84,7 @@ def _action_compatible(actual: str, expected: str) -> bool:
 
 # ── Aggregate metrics ─────────────────────────────────────────────────────────
 
+
 def triage_accuracy(results: list[EvalResult]) -> float:
     scored = [r for r in results if r.succeeded]
     if not scored:

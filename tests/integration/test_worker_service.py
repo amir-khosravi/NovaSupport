@@ -74,8 +74,8 @@ async def _receive_result(
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestWorkerServiceEndToEnd:
 
+class TestWorkerServiceEndToEnd:
     async def test_triage_command_produces_completed_result(self):
         """
         Worker receives a TRIAGE_TICKET command and publishes a COMPLETED result.
@@ -143,6 +143,7 @@ class TestWorkerServiceEndToEnd:
                 "category": "delivery_delay",
                 "days_delayed": 5,
                 "shipping_fee": 24.99,
+                "shipping_method": "express",
                 "order_id": "ORD-0001",
             },
             correlation_id=corr_id,

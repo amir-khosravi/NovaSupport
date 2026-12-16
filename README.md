@@ -255,7 +255,7 @@ python -m rag.indexer                        # Index 73 policy chunks into Qdran
 # Terminal 1 — MCP Server
 python -m mcp_servers.operational_data.server
 
-# Terminal 2 — API + UI  
+# Terminal 2 — API + UI
 uvicorn apps.api.main:app --reload
 
 # Terminal 3 — Orchestrator
