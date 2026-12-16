@@ -81,6 +81,7 @@ TASK_DURATION = _get_or_create_histogram(
 
 # ── public helper functions ───────────────────────────────────────────────────
 
+
 def inc_tickets_submitted(language: str = "en") -> None:
     if TICKETS_SUBMITTED is not None:
         TICKETS_SUBMITTED.labels(language=language).inc()

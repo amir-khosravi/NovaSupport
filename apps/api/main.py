@@ -56,8 +56,11 @@ async def lifespan(app: FastAPI):
     redis_client = None
     try:
         import redis.asyncio as aioredis
+
         redis_client = aioredis.from_url(
-            settings.redis.url, socket_connect_timeout=2, socket_timeout=2,
+            settings.redis.url,
+            socket_connect_timeout=2,
+            socket_timeout=2,
         )
         await redis_client.ping()
         logger.info("Redis connected for rate limiting")

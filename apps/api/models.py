@@ -30,7 +30,7 @@ class TicketAcceptedResponse(BaseModel):
 class WorkflowStatusResponse(BaseModel):
     workflow_id: str
     ticket_id: str
-    status: str                          # running | completed | escalated | failed
+    status: str  # running | completed | escalated | failed
     category: str | None = None
     recommended_action: str | None = None
     refund_amount: float = 0.0

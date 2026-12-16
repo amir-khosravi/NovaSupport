@@ -74,8 +74,8 @@ async def _receive_result(
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestWorkerServiceEndToEnd:
 
+class TestWorkerServiceEndToEnd:
     async def test_triage_command_produces_completed_result(self):
         """
         Worker receives a TRIAGE_TICKET command and publishes a COMPLETED result.

@@ -69,16 +69,19 @@ COMMAND_TIMEOUT = 30.0  # seconds to wait for a worker result
 
 # ── Dependency container ──────────────────────────────────────────────────────
 
+
 @dataclass
 class WorkflowContext:
     """Holds shared infrastructure injected into every graph node."""
+
     producer: KafkaEventProducer
     result_bus: ResultBus
     repo: WorkflowRepository | None = None  # None = DB persistence disabled
-    redis: object = None                    # None = step events disabled
+    redis: object = None  # None = step events disabled
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _make_command(
     state: WorkflowState,
@@ -153,36 +156,38 @@ async def _dispatch_parallel(
         _make_command(state, task_type, payload, cid)
         for (task_type, payload), cid in zip(tasks, corr_ids)
     ]
-    await asyncio.gather(*[
-        ctx.producer.send(settings.kafka.command_topic, cmd, key=state["workflow_id"])
-        for cmd in commands
-    ])
+    await asyncio.gather(
+        *[
+            ctx.producer.send(settings.kafka.command_topic, cmd, key=state["workflow_id"])
+            for cmd in commands
+        ]
+    )
 
     type_names = [t.value for t, _ in tasks]
     logger.info(
         "Dispatched parallel [%s]  wf=%s",
-        ", ".join(type_names), state["workflow_id"],
+        ", ".join(type_names),
+        state["workflow_id"],
     )
 
     # Wait for all results concurrently
     try:
-        results = await asyncio.gather(*[
-            asyncio.wait_for(f, timeout=COMMAND_TIMEOUT)
-            for f in futures
-        ])
+        results = await asyncio.gather(
+            *[asyncio.wait_for(f, timeout=COMMAND_TIMEOUT) for f in futures]
+        )
     except TimeoutError:
         # Cancel remaining subscriptions
         for cid, fut in zip(corr_ids, futures):
             if not fut.done():
                 ctx.result_bus.unsubscribe(cid)
         raise TimeoutError(
-            f"Parallel dispatch timeout for [{', '.join(type_names)}] "
-            f"after {COMMAND_TIMEOUT}s"
+            f"Parallel dispatch timeout for [{', '.join(type_names)}] after {COMMAND_TIMEOUT}s"
         )
 
     logger.info(
         "Completed  parallel [%s]  wf=%s",
-        ", ".join(type_names), state["workflow_id"],
+        ", ".join(type_names),
+        state["workflow_id"],
     )
     return list(results)
 
@@ -193,22 +198,27 @@ def _ctx(config: RunnableConfig) -> WorkflowContext:
 
 # ── Graph nodes ───────────────────────────────────────────────────────────────
 
+
 async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
 
     # Phase 12 — persist initial workflow record before any work starts
     if ctx.repo is not None:
-        await ctx.repo.save(WorkflowRecord(
-            workflow_id=state["workflow_id"],
-            ticket_id=state["ticket_id"],
-            customer_id=state.get("customer_id"),
-            order_id=state.get("order_id"),
-            status="running",
-            state_json={"message": state.get("message", "")},
-        ))
+        await ctx.repo.save(
+            WorkflowRecord(
+                workflow_id=state["workflow_id"],
+                ticket_id=state["ticket_id"],
+                customer_id=state.get("customer_id"),
+                order_id=state.get("order_id"),
+                status="running",
+                state_json={"message": state.get("message", "")},
+            )
+        )
 
     result = await _dispatch_and_wait(
-        ctx, state, TaskType.TRIAGE_TICKET,
+        ctx,
+        state,
+        TaskType.TRIAGE_TICKET,
         payload={
             "message": state["message"],
             "language": state.get("language", "en"),
@@ -228,11 +238,17 @@ async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
         if missing:
             escalation_reason = f"missing_required_info:{','.join(missing)}"
 
-    await emit_step(ctx.redis, state["workflow_id"], "triage", "🎯 Ticket Triage", {
-        "category": data.get("category", "general_inquiry"),
-        "priority": data.get("priority", "low"),
-        "requires_order_lookup": requires_order_lookup,
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "triage",
+        "🎯 Ticket Triage",
+        {
+            "category": data.get("category", "general_inquiry"),
+            "priority": data.get("priority", "low"),
+            "requires_order_lookup": requires_order_lookup,
+        },
+    )
     return {
         "triage_category": data.get("category", "general_inquiry"),
         "triage_priority": data.get("priority", "low"),
@@ -255,27 +271,38 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
     order_id = state.get("order_id")
     customer_id = state.get("customer_id")
 
-    results = await _dispatch_parallel(ctx, state, [
-        (TaskType.GET_ORDER,    {"order_id": order_id, "customer_id": customer_id}),
-        (TaskType.GET_SHIPMENT, {"order_id": order_id}),
-        (TaskType.GET_CUSTOMER, {"customer_id": customer_id}),
-    ])
+    results = await _dispatch_parallel(
+        ctx,
+        state,
+        [
+            (TaskType.GET_ORDER, {"order_id": order_id, "customer_id": customer_id}),
+            (TaskType.GET_SHIPMENT, {"order_id": order_id}),
+            (TaskType.GET_CUSTOMER, {"customer_id": customer_id}),
+        ],
+    )
 
     order_data, shipment_data, customer_data = [r.result for r in results]
     elapsed = time.monotonic() - t0
 
     logger.info(
         "fetch_context  parallel=3  elapsed=%.3fs  wf=%s",
-        elapsed, state["workflow_id"],
+        elapsed,
+        state["workflow_id"],
     )
-    await emit_step(ctx.redis, state["workflow_id"], "fetch_context", "🗄️ Context Fetched (MCP → PostgreSQL)", {
-        "shipping_method": order_data.get("shipping_method", "standard"),
-        "days_delayed": shipment_data.get("days_delayed", 0),
-        "shipment_status": shipment_data.get("shipment_status", "unknown"),
-        "customer_name": customer_data.get("name", ""),
-        "customer_tier": customer_data.get("tier", "standard"),
-        "parallel_fetch_ms": round(elapsed * 1000),
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "fetch_context",
+        "🗄️ Context Fetched (MCP → PostgreSQL)",
+        {
+            "shipping_method": order_data.get("shipping_method", "standard"),
+            "days_delayed": shipment_data.get("days_delayed", 0),
+            "shipment_status": shipment_data.get("shipment_status", "unknown"),
+            "customer_name": customer_data.get("name", ""),
+            "customer_tier": customer_data.get("tier", "standard"),
+            "parallel_fetch_ms": round(elapsed * 1000),
+        },
+    )
 
     return {
         # order
@@ -298,7 +325,9 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
 async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
     result = await _dispatch_and_wait(
-        ctx, state, TaskType.RETRIEVE_POLICY,
+        ctx,
+        state,
+        TaskType.RETRIEVE_POLICY,
         payload={
             "category": state.get("triage_category", "general_inquiry"),
             "shipping_method": state.get("order_shipping_method", "standard"),
@@ -307,11 +336,17 @@ async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> 
     data = result.result
     sources = data.get("sources", [])
     top = sources[0] if sources else {}
-    await emit_step(ctx.redis, state["workflow_id"], "retrieve_policy", "📚 Policy Retrieval (RAG → Qdrant)", {
-        "policy_id": top.get("policy_id", ""),
-        "passage": (top.get("passage", "")[:120] + "…") if top.get("passage") else "",
-        "num_sources": len(sources),
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "retrieve_policy",
+        "📚 Policy Retrieval (RAG → Qdrant)",
+        {
+            "policy_id": top.get("policy_id", ""),
+            "passage": (top.get("passage", "")[:120] + "…") if top.get("passage") else "",
+            "num_sources": len(sources),
+        },
+    )
     return {
         "policy_sources": sources,
     }
@@ -320,7 +355,9 @@ async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> 
 async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
     result = await _dispatch_and_wait(
-        ctx, state, TaskType.RESOLVE_TICKET,
+        ctx,
+        state,
+        TaskType.RESOLVE_TICKET,
         payload={
             "category": state.get("triage_category", "general_inquiry"),
             "message": state.get("message", ""),
@@ -335,11 +372,17 @@ async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
         },
     )
     data = result.result
-    await emit_step(ctx.redis, state["workflow_id"], "resolve", "⚖️ Resolution Decision (LLM)", {
-        "action": data.get("recommended_action", "follow_up"),
-        "refund_amount": data.get("refund_amount", 0.0),
-        "confidence": round(data.get("confidence", 0.0), 2),
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "resolve",
+        "⚖️ Resolution Decision (LLM)",
+        {
+            "action": data.get("recommended_action", "follow_up"),
+            "refund_amount": data.get("refund_amount", 0.0),
+            "confidence": round(data.get("confidence", 0.0), 2),
+        },
+    )
     return {
         "recommended_action": data.get("recommended_action", "follow_up"),
         "refund_amount": data.get("refund_amount", 0.0),
@@ -351,7 +394,9 @@ async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
 async def generate_response_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
     result = await _dispatch_and_wait(
-        ctx, state, TaskType.GENERATE_RESPONSE,
+        ctx,
+        state,
+        TaskType.GENERATE_RESPONSE,
         payload={
             "order_id": state.get("order_id"),
             "category": state.get("triage_category", "general_inquiry"),
@@ -366,9 +411,15 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
     )
     data = result.result
     response_text = data.get("response_text", "")
-    await emit_step(ctx.redis, state["workflow_id"], "generate_response", "✍️ Response Generated (LLM)", {
-        "preview": (response_text[:150] + "…") if len(response_text) > 150 else response_text,
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "generate_response",
+        "✍️ Response Generated (LLM)",
+        {
+            "preview": (response_text[:150] + "…") if len(response_text) > 150 else response_text,
+        },
+    )
     return {
         "response_text": response_text,
     }
@@ -377,7 +428,9 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
 async def quality_check_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
     result = await _dispatch_and_wait(
-        ctx, state, TaskType.QUALITY_CHECK,
+        ctx,
+        state,
+        TaskType.QUALITY_CHECK,
         payload={
             "recommended_action": state.get("recommended_action", "follow_up"),
             "confidence": state.get("resolution_confidence", 0.0),
@@ -385,10 +438,16 @@ async def quality_check_node(state: WorkflowState, config: RunnableConfig) -> di
         },
     )
     data = result.result
-    await emit_step(ctx.redis, state["workflow_id"], "quality_check", "✅ Quality Check (LLM)", {
-        "status": data.get("quality_status", "needs_review"),
-        "passed": data.get("validation_passed", False),
-    })
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "quality_check",
+        "✅ Quality Check (LLM)",
+        {
+            "status": data.get("quality_status", "needs_review"),
+            "passed": data.get("validation_passed", False),
+        },
+    )
     return {
         "quality_status": data.get("quality_status", "needs_review"),
         "validation_passed": data.get("validation_passed", False),
@@ -412,32 +471,41 @@ async def complete_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
 
     inc_workflows_completed(action=final_action)
 
-    await emit_step(ctx.redis, state["workflow_id"], "complete", "🎉 Workflow Complete", {
-        "final_action": final_action,
-        "refund_amount": float(state.get("refund_amount", 0.0)),
-        "final_response": final_response,
-    }, done=True)
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "complete",
+        "🎉 Workflow Complete",
+        {
+            "final_action": final_action,
+            "refund_amount": float(state.get("refund_amount", 0.0)),
+            "final_response": final_response,
+        },
+        done=True,
+    )
 
     # Phase 12 — persist completed outcome
     if ctx.repo is not None:
-        await ctx.repo.save(WorkflowRecord(
-            workflow_id=state["workflow_id"],
-            ticket_id=state["ticket_id"],
-            customer_id=state.get("customer_id"),
-            order_id=state.get("order_id"),
-            status="completed",
-            category=state.get("triage_category"),
-            recommended_action=final_action,
-            refund_amount=float(state.get("refund_amount", 0.0)),
-            final_response=final_response,
-            escalation_reason=None,
-            state_json={
-                "days_delayed": state.get("days_delayed", 0),
-                "shipping_fee": state.get("shipping_fee", 0.0),
-                "customer_tier": state.get("customer_tier", "standard"),
-                "resolution_confidence": state.get("resolution_confidence", 0.0),
-            },
-        ))
+        await ctx.repo.save(
+            WorkflowRecord(
+                workflow_id=state["workflow_id"],
+                ticket_id=state["ticket_id"],
+                customer_id=state.get("customer_id"),
+                order_id=state.get("order_id"),
+                status="completed",
+                category=state.get("triage_category"),
+                recommended_action=final_action,
+                refund_amount=float(state.get("refund_amount", 0.0)),
+                final_response=final_response,
+                escalation_reason=None,
+                state_json={
+                    "days_delayed": state.get("days_delayed", 0),
+                    "shipping_fee": state.get("shipping_fee", 0.0),
+                    "customer_tier": state.get("customer_tier", "standard"),
+                    "resolution_confidence": state.get("resolution_confidence", 0.0),
+                },
+            )
+        )
 
     return {
         "final_response": final_response,
@@ -473,33 +541,44 @@ async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
 
     logger.warning(
         "Workflow ESCALATED  wf=%s  ticket=%s  reason=%s",
-        state["workflow_id"], state["ticket_id"], reason,
+        state["workflow_id"],
+        state["ticket_id"],
+        reason,
     )
 
     inc_workflows_escalated()
 
-    await emit_step(ctx.redis, state["workflow_id"], "escalate", "👤 Connecting to Human Agent", {
-        "reason": reason,
-        "final_response": final_response,
-    }, done=True)
+    await emit_step(
+        ctx.redis,
+        state["workflow_id"],
+        "escalate",
+        "👤 Connecting to Human Agent",
+        {
+            "reason": reason,
+            "final_response": final_response,
+        },
+        done=True,
+    )
 
     # Phase 12 — persist escalation outcome
     if ctx.repo is not None:
-        await ctx.repo.save(WorkflowRecord(
-            workflow_id=state["workflow_id"],
-            ticket_id=state["ticket_id"],
-            customer_id=state.get("customer_id"),
-            order_id=state.get("order_id"),
-            status="escalated",
-            category=state.get("triage_category"),
-            recommended_action=state.get("recommended_action"),
-            refund_amount=0.0,
-            final_response=final_response,
-            escalation_reason=reason,
-            state_json={
-                "resolution_confidence": state.get("resolution_confidence", 0.0),
-            },
-        ))
+        await ctx.repo.save(
+            WorkflowRecord(
+                workflow_id=state["workflow_id"],
+                ticket_id=state["ticket_id"],
+                customer_id=state.get("customer_id"),
+                order_id=state.get("order_id"),
+                status="escalated",
+                category=state.get("triage_category"),
+                recommended_action=state.get("recommended_action"),
+                refund_amount=0.0,
+                final_response=final_response,
+                escalation_reason=reason,
+                state_json={
+                    "resolution_confidence": state.get("resolution_confidence", 0.0),
+                },
+            )
+        )
 
     return {
         "final_response": final_response,
@@ -510,6 +589,7 @@ async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
 
 
 # ── Routing functions ─────────────────────────────────────────────────────────
+
 
 def route_after_triage(state: WorkflowState) -> str:
     """Missing required info → escalate early; needs order data → fetch_context; else → retrieve_policy."""
@@ -529,13 +609,14 @@ def route_after_quality(state: WorkflowState) -> str:
 
 # ── Graph assembly ────────────────────────────────────────────────────────────
 
+
 def build_graph() -> StateGraph:
     """Assemble and return the compiled LangGraph workflow."""
     graph = StateGraph(WorkflowState)
 
     # Nodes
     graph.add_node("triage", triage_node)
-    graph.add_node("fetch_context", fetch_context_node)   # replaces fetch_order + fetch_shipment
+    graph.add_node("fetch_context", fetch_context_node)  # replaces fetch_order + fetch_shipment
     graph.add_node("retrieve_policy", retrieve_policy_node)
     graph.add_node("resolve", resolve_node)
     graph.add_node("generate_response", generate_response_node)

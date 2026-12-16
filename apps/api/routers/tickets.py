@@ -50,17 +50,19 @@ async def submit_ticket(
     )
 
     try:
-        await producer.send(
-            settings.kafka.ticket_topic, event, key=event.workflow_id
-        )
+        await producer.send(settings.kafka.ticket_topic, event, key=event.workflow_id)
     except Exception as exc:
         logger.error("Failed to publish TicketCreatedEvent ticket=%s: %s", ticket_id, exc)
-        raise HTTPException(status_code=503, detail="Event stream unavailable. Please retry.") from exc
+        raise HTTPException(
+            status_code=503, detail="Event stream unavailable. Please retry."
+        ) from exc
 
     inc_tickets_submitted(language=body.language)
     logger.info(
         "Ticket accepted  ticket_id=%s  workflow_id=%s  customer=%s",
-        ticket_id, event.workflow_id, body.customer_id,
+        ticket_id,
+        event.workflow_id,
+        body.customer_id,
     )
     return TicketAcceptedResponse(
         workflow_id=event.workflow_id,

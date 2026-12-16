@@ -132,9 +132,11 @@ class SecuritySettings(BaseSettings):
                 return []
             if v.startswith("["):
                 import json
+
                 return json.loads(v)
             return [k.strip() for k in v.split(",") if k.strip()]
         return v
+
     rate_limit_requests: int = Field(60, alias="RATE_LIMIT_REQUESTS")
     rate_limit_window_seconds: int = Field(60, alias="RATE_LIMIT_WINDOW_SECONDS")
     max_message_length: int = Field(2000, alias="MAX_MESSAGE_LENGTH")

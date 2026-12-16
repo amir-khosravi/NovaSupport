@@ -30,6 +30,7 @@ async def apply_schema() -> None:
 
 async def create_topics() -> None:
     from infrastructure.kafka.create_topics import create_all_topics
+
     await create_all_topics()
 
 

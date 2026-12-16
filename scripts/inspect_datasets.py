@@ -21,10 +21,11 @@ RAW_DIR = ROOT / "data" / "raw"
 # Helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def section(title: str) -> None:
-    print(f"\n{'-'*60}")
+    print(f"\n{'-' * 60}")
     print(f"  {title}")
-    print(f"{'-'*60}")
+    print(f"{'-' * 60}")
 
 
 def inspect_df(df: pd.DataFrame, name: str) -> None:
@@ -66,23 +67,23 @@ def inspect_bitext(df: pd.DataFrame) -> None:
 
     # Show how bitext intents map to our system intents
     nova_map = {
-        "track_order":              "delivery_delay",
-        "delivery_options":         "delivery_delay",
-        "change_shipping_address":  "delivery_delay",
-        "check_cancellation_fee":   "cancel_order",
-        "cancel_order":             "cancel_order",
-        "track_refund":             "request_refund",
-        "check_refund_policy":      "request_refund",
-        "payment_issue":            "payment_problem",
-        "check_payment_methods":    "payment_problem",
-        "place_order":              "product_question",
-        "review":                   "product_question",
-        "complaint":                "damaged_product",
-        "get_invoice":              "payment_problem",
+        "track_order": "delivery_delay",
+        "delivery_options": "delivery_delay",
+        "change_shipping_address": "delivery_delay",
+        "check_cancellation_fee": "cancel_order",
+        "cancel_order": "cancel_order",
+        "track_refund": "request_refund",
+        "check_refund_policy": "request_refund",
+        "payment_issue": "payment_problem",
+        "check_payment_methods": "payment_problem",
+        "place_order": "product_question",
+        "review": "product_question",
+        "complaint": "damaged_product",
+        "get_invoice": "payment_problem",
         "contact_customer_service": "account_issue",
-        "contact_human_agent":      "account_issue",
-        "create_account":           "account_issue",
-        "newsletter_subscription":  "account_issue",
+        "contact_human_agent": "account_issue",
+        "create_account": "account_issue",
+        "newsletter_subscription": "account_issue",
     }
 
     print("\n  Bitext Intent                  →  NovaSupport Category")

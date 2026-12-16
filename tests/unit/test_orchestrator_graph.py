@@ -21,6 +21,7 @@ from streaming.schemas import AgentResult, TaskStatus, new_id
 
 # ── Mock infrastructure ───────────────────────────────────────────────────────
 
+
 class ImmediateResultBus:
     """
     Resolves Futures immediately when a command is "sent".
@@ -161,8 +162,8 @@ EXPRESS_DELAY_RESPONSES = {
 
 # ── Golden path tests ─────────────────────────────────────────────────────────
 
-class TestOrchestratorGraph:
 
+class TestOrchestratorGraph:
     async def test_express_delay_full_workflow(self):
         """
         Golden path: express delivery delayed 5 days → refund_shipping_fee.
@@ -220,8 +221,8 @@ class TestOrchestratorGraph:
 
 # ── Routing logic tests ───────────────────────────────────────────────────────
 
-class TestRoutingLogic:
 
+class TestRoutingLogic:
     async def test_skip_fetch_context_when_not_required(self):
         """When requires_order_lookup=False, graph skips fetch_context → retrieve_policy."""
         no_order_responses = {
@@ -233,12 +234,14 @@ class TestRoutingLogic:
             },
             "retrieve_policy": {
                 "category": "general_inquiry",
-                "sources": [{
-                    "policy_id": "general_support_policy",
-                    "title": "General Support Policy",
-                    "passage": "Our support team is available 24/7.",
-                    "relevance_score": 0.72,
-                }],
+                "sources": [
+                    {
+                        "policy_id": "general_support_policy",
+                        "title": "General Support Policy",
+                        "passage": "Our support team is available 24/7.",
+                        "relevance_score": 0.72,
+                    }
+                ],
             },
             "resolve_ticket": {
                 "recommended_action": "follow_up",
@@ -296,8 +299,8 @@ class TestRoutingLogic:
 
 # ── Parallel dispatch correctness ─────────────────────────────────────────────
 
-class TestParallelDispatch:
 
+class TestParallelDispatch:
     async def test_fetch_context_fires_three_commands(self):
         """
         fetch_context_node must send exactly 3 commands (order, shipment, customer)
@@ -310,9 +313,9 @@ class TestParallelDispatch:
         final = await graph.ainvoke(_base_state(), config=config)
 
         # All three data sources must be present in state
-        assert final["order_shipping_method"] == "express"       # from get_order
-        assert final["shipment_status"] == "delayed"             # from get_shipment
-        assert final["customer_tier"] == "gold"                  # from get_customer
+        assert final["order_shipping_method"] == "express"  # from get_order
+        assert final["shipment_status"] == "delayed"  # from get_shipment
+        assert final["customer_tier"] == "gold"  # from get_customer
 
     async def test_parallel_results_not_cross_correlated(self):
         """
@@ -344,8 +347,8 @@ class TestParallelDispatch:
 
 # ── ResultBus unit tests ──────────────────────────────────────────────────────
 
-class TestResultBus:
 
+class TestResultBus:
     async def test_subscribe_and_deliver(self):
         """ResultBus.subscribe() returns a Future that deliver() resolves."""
         bus = ResultBus()
@@ -354,15 +357,17 @@ class TestResultBus:
         future = bus.subscribe(corr_id)
         assert not future.done()
 
-        await bus.deliver(AgentResult(
-            workflow_id="WF-TEST",
-            ticket_id="TKT-TEST",
-            task_id=new_id(),
-            task_type="triage_ticket",
-            status=TaskStatus.COMPLETED,
-            result={"x": 42},
-            correlation_id=corr_id,
-        ))
+        await bus.deliver(
+            AgentResult(
+                workflow_id="WF-TEST",
+                ticket_id="TKT-TEST",
+                task_id=new_id(),
+                task_type="triage_ticket",
+                status=TaskStatus.COMPLETED,
+                result={"x": 42},
+                correlation_id=corr_id,
+            )
+        )
         assert future.done()
         assert (await future).result["x"] == 42
 
@@ -374,15 +379,17 @@ class TestResultBus:
         futures = [bus.subscribe(cid) for cid in ids]
 
         for i, cid in enumerate(ids):
-            await bus.deliver(AgentResult(
-                workflow_id="WF",
-                ticket_id="TKT",
-                task_id=new_id(),
-                task_type="get_order",
-                status=TaskStatus.COMPLETED,
-                result={"i": i},
-                correlation_id=cid,
-            ))
+            await bus.deliver(
+                AgentResult(
+                    workflow_id="WF",
+                    ticket_id="TKT",
+                    task_id=new_id(),
+                    task_type="get_order",
+                    status=TaskStatus.COMPLETED,
+                    result={"i": i},
+                    correlation_id=cid,
+                )
+            )
 
         results = await asyncio.gather(*futures)
         assert [r.result["i"] for r in results] == [0, 1, 2]
@@ -397,12 +404,14 @@ class TestResultBus:
     async def test_deliver_to_missing_corr_id_is_noop(self):
         """No waiter registered → deliver is a safe no-op."""
         bus = ResultBus()
-        await bus.deliver(AgentResult(
-            workflow_id="WF",
-            ticket_id="TKT",
-            task_id=new_id(),
-            task_type="triage_ticket",
-            status=TaskStatus.COMPLETED,
-            result={},
-            correlation_id="NONEXISTENT",
-        ))
+        await bus.deliver(
+            AgentResult(
+                workflow_id="WF",
+                ticket_id="TKT",
+                task_id=new_id(),
+                task_type="triage_ticket",
+                status=TaskStatus.COMPLETED,
+                result={},
+                correlation_id="NONEXISTENT",
+            )
+        )

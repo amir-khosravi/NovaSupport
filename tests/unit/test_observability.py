@@ -18,20 +18,23 @@ from prometheus_client import REGISTRY
 
 # ── logging ───────────────────────────────────────────────────────────────────
 
-class TestConfigureLogging:
 
+class TestConfigureLogging:
     def test_configure_logging_development_does_not_raise(self):
         from observability.logging import configure_logging
+
         configure_logging(env="development", level="WARNING")
 
     def test_configure_logging_production_does_not_raise(self):
         from observability.logging import configure_logging
+
         configure_logging(env="production", level="INFO")
 
     def test_stdlib_logger_still_works_after_configure(self):
         import logging
 
         from observability.logging import configure_logging
+
         configure_logging(env="development", level="WARNING")
         logger = logging.getLogger("test.observability")
         # should not raise
@@ -40,8 +43,8 @@ class TestConfigureLogging:
 
 # ── metrics helpers ───────────────────────────────────────────────────────────
 
-class TestMetricHelpers:
 
+class TestMetricHelpers:
     def _sample_value(self, sample_name: str, labels: dict | None = None) -> float:
         """
         Read the current value of a Prometheus sample by its full name
@@ -50,14 +53,13 @@ class TestMetricHelpers:
         for metric in REGISTRY.collect():
             for sample in metric.samples:
                 if sample.name == sample_name:
-                    if labels is None or all(
-                        sample.labels.get(k) == v for k, v in labels.items()
-                    ):
+                    if labels is None or all(sample.labels.get(k) == v for k, v in labels.items()):
                         return sample.value
         return 0.0
 
     def test_inc_tickets_submitted_increments_counter(self):
         from observability.metrics import inc_tickets_submitted
+
         before = self._sample_value("novasupport_tickets_submitted_total", {"language": "en"})
         inc_tickets_submitted(language="en")
         after = self._sample_value("novasupport_tickets_submitted_total", {"language": "en"})
@@ -65,6 +67,7 @@ class TestMetricHelpers:
 
     def test_inc_workflows_completed_increments_with_action_label(self):
         from observability.metrics import inc_workflows_completed
+
         before = self._sample_value(
             "novasupport_workflows_completed_total", {"action": "refund_shipping_fee"}
         )
@@ -76,6 +79,7 @@ class TestMetricHelpers:
 
     def test_inc_workflows_escalated_increments(self):
         from observability.metrics import inc_workflows_escalated
+
         before = self._sample_value("novasupport_workflows_escalated_total")
         inc_workflows_escalated()
         after = self._sample_value("novasupport_workflows_escalated_total")
@@ -83,34 +87,32 @@ class TestMetricHelpers:
 
     def test_inc_dlq_increments_with_task_type_label(self):
         from observability.metrics import inc_dlq
+
         before = self._sample_value(
             "novasupport_dlq_messages_total", {"task_type": "triage_ticket"}
         )
         inc_dlq(task_type="triage_ticket")
-        after = self._sample_value(
-            "novasupport_dlq_messages_total", {"task_type": "triage_ticket"}
-        )
+        after = self._sample_value("novasupport_dlq_messages_total", {"task_type": "triage_ticket"})
         assert after == before + 1.0
 
     def test_inc_worker_retries_increments(self):
         from observability.metrics import inc_worker_retries
-        before = self._sample_value(
-            "novasupport_worker_retries_total", {"task_type": "get_order"}
-        )
+
+        before = self._sample_value("novasupport_worker_retries_total", {"task_type": "get_order"})
         inc_worker_retries(task_type="get_order")
-        after = self._sample_value(
-            "novasupport_worker_retries_total", {"task_type": "get_order"}
-        )
+        after = self._sample_value("novasupport_worker_retries_total", {"task_type": "get_order"})
         assert after == before + 1.0
 
     def test_record_task_duration_observes_histogram(self):
         from observability.metrics import record_task_duration
+
         # Should not raise — observe() always succeeds on a Histogram
         record_task_duration(task_type="resolve_ticket", seconds=0.42)
 
     def test_metric_helpers_do_not_raise_on_none_metric(self):
         """All helpers must be no-ops when the metric object is None."""
         import observability.metrics as m
+
         original = m.TICKETS_SUBMITTED
         m.TICKETS_SUBMITTED = None
         try:
@@ -120,6 +122,7 @@ class TestMetricHelpers:
 
 
 # ── API endpoints ─────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def mock_producer():
@@ -158,7 +161,6 @@ async def client(mock_producer, mock_repo):
 
 
 class TestMetricsEndpoint:
-
     async def test_returns_200(self, client):
         response = await client.get("/metrics")
         assert response.status_code == 200
@@ -177,7 +179,6 @@ class TestMetricsEndpoint:
 
 
 class TestHealthReady:
-
     async def test_returns_200_when_db_ok(self, client, mock_repo):
         mock_repo._pool.fetchrow = AsyncMock(return_value=MagicMock())
         response = await client.get("/health/ready")

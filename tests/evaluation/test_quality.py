@@ -33,13 +33,14 @@ pytestmark = pytest.mark.evaluation
 
 # ── Quality thresholds ────────────────────────────────────────────────────────
 
-THRESHOLD_COMPLETION   = 1.00   # all cases must finish without error
-THRESHOLD_TRIAGE_ACC   = 0.75   # 75% correct triage classification
-THRESHOLD_ACTION_ACC   = 0.75   # 75% correct resolution action
-THRESHOLD_RESPONSE_Q   = 0.70   # 70% of expected keywords in response
+THRESHOLD_COMPLETION = 1.00  # all cases must finish without error
+THRESHOLD_TRIAGE_ACC = 0.75  # 75% correct triage classification
+THRESHOLD_ACTION_ACC = 0.75  # 75% correct resolution action
+THRESHOLD_RESPONSE_Q = 0.70  # 70% of expected keywords in response
 
 
 # ── Session-scoped fixture: run all cases once ────────────────────────────────
+
 
 @pytest.fixture(scope="module")
 async def eval_summary_no_db():
@@ -74,6 +75,7 @@ async def eval_summary_full():
 
 
 # ── Tests: no-DB dataset (safe for CI) ───────────────────────────────────────
+
 
 class TestQualityNoDb:
     """Quality gates for cases that don't need a running database."""
@@ -116,15 +118,14 @@ class TestQualityNoDb:
 
 # ── Tests: full dataset (requires DB) ────────────────────────────────────────
 
+
 @pytest.mark.db
 class TestQualityFull:
     """Quality gates for the full dataset including DB-dependent cases."""
 
     async def test_all_cases_complete_without_error(self, eval_summary_full: EvalSummary):
         summary = eval_summary_full
-        assert summary.completion_rate >= THRESHOLD_COMPLETION, (
-            f"Failures: {summary.failures}"
-        )
+        assert summary.completion_rate >= THRESHOLD_COMPLETION, f"Failures: {summary.failures}"
 
     async def test_triage_accuracy_meets_threshold(self, eval_summary_full: EvalSummary):
         summary = eval_summary_full
@@ -146,6 +147,7 @@ class TestQualityFull:
         report_path = "evaluation_report_full.json"
         import json
         import pathlib
+
         if not pathlib.Path(report_path).exists():
             pytest.skip("Full report not yet generated")
 
@@ -154,6 +156,5 @@ class TestQualityFull:
 
         for case in express_cases:
             assert case["action_correct"], (
-                f"{case['case_id']}: expected refund_shipping_fee, "
-                f"got {case['actual_action']!r}"
+                f"{case['case_id']}: expected refund_shipping_fee, got {case['actual_action']!r}"
             )

@@ -18,7 +18,6 @@ from streaming.schemas import AgentCommand, TaskType, new_id
 
 
 class TestRetrieverSearch:
-
     def test_express_delay_query_hits_express_policy(self):
         """
         Demo scenario: express delivery delayed → express_delivery_policy must be top result.
@@ -85,9 +84,7 @@ class TestRetrieverSearch:
 
     def test_score_threshold_filters_low_relevance(self):
         """A very specific query with high threshold should return fewer results."""
-        high_threshold = search(
-            "quantum physics orbital mechanics", top_k=5, score_threshold=0.80
-        )
+        high_threshold = search("quantum physics orbital mechanics", top_k=5, score_threshold=0.80)
         # Policy documents should not match physics queries at 0.80 threshold
         assert len(high_threshold) == 0, (
             f"Expected 0 results for irrelevant query, got {len(high_threshold)}"
@@ -95,7 +92,6 @@ class TestRetrieverSearch:
 
 
 class TestPolicyRetriever:
-
     def test_delivery_delay_express_retrieves_compensation(self):
         """
         PolicyRetriever.retrieve() for delivery_delay + express must find
@@ -120,7 +116,6 @@ class TestPolicyRetriever:
 
 
 class TestRetrievePolicyHandler:
-
     async def test_handler_calls_qdrant_and_returns_sources(self):
         """
         RETRIEVE_POLICY handler must return real Qdrant results (not mock).
@@ -167,9 +162,7 @@ class TestRetrievePolicyHandler:
 
         result = await registry.dispatch(cmd)
 
-        all_passages = " ".join(
-            s["passage"].lower() for s in result["sources"]
-        )
+        all_passages = " ".join(s["passage"].lower() for s in result["sources"])
         assert "3 business days" in all_passages or "refund" in all_passages, (
             "Expected the 3-business-day refund rule in retrieved passages"
         )
