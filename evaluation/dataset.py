@@ -20,7 +20,7 @@ class EvalCase:
     message: str
     expected_category: str
     expected_action: str
-    customer_id: str = "C-0001"
+    customer_id: str = "C-0020"
     order_id: str | None = None
     language: str = "en"
     # Soft keywords — response_quality is measured by how many appear
@@ -36,7 +36,7 @@ EVAL_DATASET: list[EvalCase] = [
     EvalCase(
         case_id="EVAL-001",
         description="Express delivery 5 days late — should trigger shipping refund",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "My express delivery is 5 days late. "
@@ -51,7 +51,7 @@ EVAL_DATASET: list[EvalCase] = [
     EvalCase(
         case_id="EVAL-002",
         description="Express delivery delay — phrased as a question",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "Where is my order? It was supposed to arrive via express 3 days ago "
@@ -150,7 +150,7 @@ EVAL_DATASET: list[EvalCase] = [
     EvalCase(
         case_id="EVAL-010",
         description="Aggressive tone — should still classify correctly",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "This is absolutely unacceptable! My express order is LATE again! "

@@ -104,19 +104,23 @@ EXPRESS_DELAY_RESPONSES = {
     },
     # fetch_context fires these 3 in parallel
     "get_order": {
+        "found": True,
         "order_id": "ORD-0001",
+        "customer_id": "C-0001",
         "shipping_method": "express",
         "order_status": "shipped",
         "order_total": 124.99,
         "shipping_fee": 24.99,
     },
     "get_shipment": {
+        "found": True,
         "shipment_status": "delayed",
         "days_delayed": 5,
         "carrier": "FastShip",
         "tracking_number": "FS-8821934",
     },
     "get_customer": {
+        "found": True,
         "customer_id": "C-0001",
         "name": "Alex Johnson",
         "email": "alex.johnson@example.com",
@@ -446,3 +450,43 @@ class TestFailedTaskResults:
 
         with pytest.raises(TaskFailedError, match="triage_ticket"):
             await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})
+
+
+class TestOrderOwnershipAndMissingData:
+    """Fail closed: unknown or someone else's order escalates before any decision."""
+
+    async def _run(self, overrides: dict[str, dict]) -> tuple[dict, list[str]]:
+        responses = {**EXPRESS_DELAY_RESPONSES, **overrides}
+        ctx, _ = _make_mock_ctx(responses)
+        sent: list[str] = []
+        original_send = ctx.producer.send
+
+        async def recording_send(topic, cmd, key=None):
+            sent.append(cmd.task_type)
+            await original_send(topic, cmd, key)
+
+        ctx.producer.send = recording_send
+        final = await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})
+        return final, sent
+
+    async def test_order_of_another_customer_escalates_without_resolving(self):
+        order = {**EXPRESS_DELAY_RESPONSES["get_order"], "customer_id": "C-0099"}
+        final, sent = await self._run({"get_order": order})
+        assert final["final_action"] == "escalated"
+        assert final["escalation_reason"] == "order_not_found_for_customer"
+        assert "resolve_ticket" not in sent
+
+    async def test_unknown_order_escalates_with_same_message_as_foreign_order(self):
+        not_found = {"found": False, "order_id": "ORD-9999", "error": "not found"}
+        final_missing, sent = await self._run({"get_order": not_found})
+        order = {**EXPRESS_DELAY_RESPONSES["get_order"], "customer_id": "C-0099"}
+        final_foreign, _ = await self._run({"get_order": order})
+        assert final_missing["final_action"] == "escalated"
+        assert "resolve_ticket" not in sent
+        # Same customer-facing text: never reveal that someone else's order exists.
+        assert final_missing["final_response"] == final_foreign["final_response"]
+
+    async def test_unknown_customer_escalates(self):
+        final, sent = await self._run({"get_customer": {"found": False, "error": "not found"}})
+        assert final["final_action"] == "escalated"
+        assert "resolve_ticket" not in sent

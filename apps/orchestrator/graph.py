@@ -299,6 +299,15 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
     order_data, shipment_data, customer_data = [r.result or {} for r in results]
     elapsed = time.monotonic() - t0
 
+    # Fail closed. The order's owner comes from the database and must match the
+    # ticket's customer; otherwise nothing about the order is used or revealed.
+    if not customer_data.get("found"):
+        return {"escalation_reason": "customer_not_found"}
+    if not order_data.get("found") or order_data.get("customer_id") != customer_id:
+        return {"escalation_reason": "order_not_found_for_customer"}
+    if not shipment_data.get("found"):
+        shipment_data = {"shipment_status": "not_shipped", "days_delayed": 0}
+
     logger.info(
         "fetch_context  parallel=3  elapsed=%.3fs  wf=%s",
         elapsed,
@@ -530,18 +539,35 @@ async def complete_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
     }
 
 
+# Escalations raised by the context lookup. The order message is the same whether
+# the order does not exist or belongs to someone else, so it reveals nothing.
+_LOOKUP_ESCALATIONS = {
+    "customer_not_found": (
+        "We couldn't find a customer account matching the details you gave. "
+        "A member of our team will contact you within 24 hours to help."
+    ),
+    "order_not_found_for_customer": (
+        "We couldn't find that order on your account. Please check the order number; "
+        "a member of our team will also review your request within 24 hours."
+    ),
+}
+
+
 async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> dict:
     """Terminal escalation node. Persists to PostgreSQL with a context-specific message."""
     ctx = _ctx(config)
 
     existing_reason = state.get("escalation_reason") or ""
 
-    if existing_reason.startswith("missing_required_info:"):
+    if existing_reason in _LOOKUP_ESCALATIONS:
+        reason = existing_reason
+        final_response = _LOOKUP_ESCALATIONS[existing_reason]
+    elif existing_reason.startswith("missing_required_info:"):
         missing_fields = existing_reason.split(":", 1)[1].replace(",", " and ")
         reason = f"Missing required information: {missing_fields}"
         final_response = (
             f"We're unable to process your request because your {missing_fields} "
-            f"{'was' if ',' not in missing_fields else 'were'} not provided. "
+            f"{'were' if ' and ' in missing_fields else 'was'} not provided. "
             f"Please contact us again with your complete details — "
             f"a specialist will assist you within 24 hours."
         )
@@ -615,6 +641,13 @@ def route_after_triage(state: WorkflowState) -> str:
     return "retrieve_policy"
 
 
+def route_after_fetch_context(state: WorkflowState) -> str:
+    """Unknown customer, or an order the customer does not own → escalate before any decision."""
+    if state.get("escalation_reason"):
+        return "escalate_ticket"
+    return "retrieve_policy"
+
+
 def route_after_quality(state: WorkflowState) -> str:
     """Approve → complete; reject → escalate."""
     if state.get("validation_passed", False):
@@ -652,7 +685,11 @@ def build_graph() -> CompiledStateGraph:
         },
     )
 
-    graph.add_edge("fetch_context", "retrieve_policy")
+    graph.add_conditional_edges(
+        "fetch_context",
+        route_after_fetch_context,
+        {"retrieve_policy": "retrieve_policy", "escalate_ticket": "escalate_ticket"},
+    )
     graph.add_edge("retrieve_policy", "resolve")
     graph.add_edge("resolve", "generate_response")
     graph.add_edge("generate_response", "quality_check")
