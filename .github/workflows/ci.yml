@@ -114,7 +114,9 @@ jobs:
 
       - name: Start the operational-data MCP server
         run: |
-          nohup uv run python -m mcp_servers.operational_data.server > mcp.log 2>&1 &
+          # Run the venv's python directly: a background `uv run` holds uv's cache
+          # lock, and setup-uv's post-job cache prune then fails the job.
+          nohup .venv/bin/python -m mcp_servers.operational_data.server > mcp.log 2>&1 &
           for i in $(seq 1 30); do
             # SSE keeps the connection open, so check the status code, not curl's exit code
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 http://localhost:8001/sse || true)
