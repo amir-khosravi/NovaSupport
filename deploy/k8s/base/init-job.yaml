@@ -15,6 +15,9 @@ spec:
         app.kubernetes.io/name: novasupport-init
     spec:
       restartPolicy: Never  # keep failed pods so their logs can be read
+      # Service links would inject env vars such as API_PORT=tcp://… that clash
+      # with our settings (API_PORT must be an integer).
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
