@@ -21,19 +21,19 @@ from prometheus_client import REGISTRY
 
 class TestConfigureLogging:
     def test_configure_logging_development_does_not_raise(self):
-        from observability.logging import configure_logging
+        from novasupport.observability.logging import configure_logging
 
         configure_logging(env="development", level="WARNING")
 
     def test_configure_logging_production_does_not_raise(self):
-        from observability.logging import configure_logging
+        from novasupport.observability.logging import configure_logging
 
         configure_logging(env="production", level="INFO")
 
     def test_stdlib_logger_still_works_after_configure(self):
         import logging
 
-        from observability.logging import configure_logging
+        from novasupport.observability.logging import configure_logging
 
         configure_logging(env="development", level="WARNING")
         logger = logging.getLogger("test.observability")
@@ -58,7 +58,7 @@ class TestMetricHelpers:
         return 0.0
 
     def test_inc_tickets_submitted_increments_counter(self):
-        from observability.metrics import inc_tickets_submitted
+        from novasupport.observability.metrics import inc_tickets_submitted
 
         before = self._sample_value("novasupport_tickets_submitted_total", {"language": "en"})
         inc_tickets_submitted(language="en")
@@ -66,7 +66,7 @@ class TestMetricHelpers:
         assert after == before + 1.0
 
     def test_inc_workflows_completed_increments_with_action_label(self):
-        from observability.metrics import inc_workflows_completed
+        from novasupport.observability.metrics import inc_workflows_completed
 
         before = self._sample_value(
             "novasupport_workflows_completed_total", {"action": "refund_shipping_fee"}
@@ -78,7 +78,7 @@ class TestMetricHelpers:
         assert after == before + 1.0
 
     def test_inc_workflows_escalated_increments(self):
-        from observability.metrics import inc_workflows_escalated
+        from novasupport.observability.metrics import inc_workflows_escalated
 
         before = self._sample_value("novasupport_workflows_escalated_total")
         inc_workflows_escalated()
@@ -86,7 +86,7 @@ class TestMetricHelpers:
         assert after == before + 1.0
 
     def test_inc_dlq_increments_with_task_type_label(self):
-        from observability.metrics import inc_dlq
+        from novasupport.observability.metrics import inc_dlq
 
         before = self._sample_value(
             "novasupport_dlq_messages_total", {"task_type": "triage_ticket"}
@@ -96,7 +96,7 @@ class TestMetricHelpers:
         assert after == before + 1.0
 
     def test_inc_worker_retries_increments(self):
-        from observability.metrics import inc_worker_retries
+        from novasupport.observability.metrics import inc_worker_retries
 
         before = self._sample_value("novasupport_worker_retries_total", {"task_type": "get_order"})
         inc_worker_retries(task_type="get_order")
@@ -104,14 +104,14 @@ class TestMetricHelpers:
         assert after == before + 1.0
 
     def test_record_task_duration_observes_histogram(self):
-        from observability.metrics import record_task_duration
+        from novasupport.observability.metrics import record_task_duration
 
         # Should not raise — observe() always succeeds on a Histogram
         record_task_duration(task_type="resolve_ticket", seconds=0.42)
 
     def test_metric_helpers_do_not_raise_on_none_metric(self):
         """All helpers must be no-ops when the metric object is None."""
-        import observability.metrics as m
+        import novasupport.observability.metrics as m
 
         original = m.TICKETS_SUBMITTED
         m.TICKETS_SUBMITTED = None
@@ -145,8 +145,8 @@ def mock_repo():
 
 @pytest.fixture
 async def client(mock_producer, mock_repo):
-    from apps.api.deps import get_producer, get_repo
-    from apps.api.main import app
+    from novasupport.api.deps import get_producer, get_repo
+    from novasupport.api.main import app
 
     app.dependency_overrides[get_producer] = lambda: mock_producer
     app.dependency_overrides[get_repo] = lambda: mock_repo

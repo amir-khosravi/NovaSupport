@@ -48,7 +48,7 @@ USER novasupport
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app/src:/app
 
 # Default: run the API (override `command` in docker-compose for other services)
-CMD ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "novasupport.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

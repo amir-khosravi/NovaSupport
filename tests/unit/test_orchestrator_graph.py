@@ -15,9 +15,9 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock
 
-from apps.orchestrator.graph import WorkflowContext, build_graph
-from apps.orchestrator.result_bus import ResultBus
-from streaming.schemas import AgentResult, TaskStatus, new_id
+from novasupport.orchestrator.graph import WorkflowContext, build_graph
+from novasupport.orchestrator.result_bus import ResultBus
+from novasupport.streaming.schemas import AgentResult, TaskStatus, new_id
 
 # ── Mock infrastructure ───────────────────────────────────────────────────────
 
@@ -427,7 +427,7 @@ class TestFailedTaskResults:
     async def test_failed_triage_raises_instead_of_defaulting(self):
         import pytest
 
-        from apps.orchestrator.graph import TaskFailedError
+        from novasupport.orchestrator.graph import TaskFailedError
 
         ctx, bus = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
 

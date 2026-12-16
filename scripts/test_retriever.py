@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from rag.retriever import PolicyRetriever
+from novasupport.rag.retriever import PolicyRetriever
 
 r = PolicyRetriever()
 

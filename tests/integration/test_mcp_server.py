@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncpg
 import pytest
 
-from mcp_servers.operational_data.server import (
+from novasupport.mcp_servers.operational_data.server import (
     query_customer,
     query_order,
     query_payment,
@@ -23,7 +23,7 @@ from mcp_servers.operational_data.server import (
 
 
 def _asyncpg_dsn() -> str:
-    from config.settings import settings
+    from novasupport.config.settings import settings
 
     return settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")
 

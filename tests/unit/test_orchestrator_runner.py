@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from apps.orchestrator import runner as runner_module
-from apps.orchestrator.runner import OrchestratorRunner
-from streaming.schemas import TicketCreatedEvent
+from novasupport.orchestrator import runner as runner_module
+from novasupport.orchestrator.runner import OrchestratorRunner
+from novasupport.streaming.schemas import TicketCreatedEvent
 
 
 def _ticket() -> TicketCreatedEvent:

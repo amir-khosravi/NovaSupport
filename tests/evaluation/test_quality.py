@@ -7,7 +7,7 @@ These tests run the full LangGraph workflow against a live infrastructure
 Requirements:
   docker compose up -d redpanda postgres redis qdrant
   python scripts/seed_database.py
-  python -m rag.indexer        (load policy vectors)
+  python -m novasupport.rag.indexer        (load policy vectors)
 
 Run:
   pytest tests/evaluation/ -v -m evaluation
@@ -24,10 +24,10 @@ from __future__ import annotations
 
 import pytest
 
-from evaluation.dataset import EVAL_DATASET_FULL, EVAL_DATASET_NO_DB
-from evaluation.metrics import EvalSummary, summarise
-from evaluation.report import print_report, save_json_report
-from evaluation.runner import EvalRunner
+from novasupport.evaluation.dataset import EVAL_DATASET_FULL, EVAL_DATASET_NO_DB
+from novasupport.evaluation.metrics import EvalSummary, summarise
+from novasupport.evaluation.report import print_report, save_json_report
+from novasupport.evaluation.runner import EvalRunner
 
 pytestmark = pytest.mark.evaluation
 

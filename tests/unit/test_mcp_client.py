@@ -14,8 +14,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from apps.worker.handlers import registry as default_registry
-from streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.worker.handlers import registry as default_registry
 
 
 def _cmd(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
@@ -53,7 +53,7 @@ class TestGetOrderHandler:
             ],
             "data_source": "postgresql",
         }
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_order.return_value = mcp_response
             MockCls.return_value = inst
@@ -70,7 +70,7 @@ class TestGetOrderHandler:
         inst.get_order.assert_called_once_with("ORD-0001")
 
     async def test_unreachable_server_raises_connection_error(self):
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_order.side_effect = RuntimeError("connection refused")
             MockCls.return_value = inst
@@ -79,7 +79,7 @@ class TestGetOrderHandler:
                 await default_registry.dispatch(_cmd(TaskType.GET_ORDER, {"order_id": "ORD-0001"}))
 
     async def test_not_found_is_reported_not_replaced(self):
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_order.return_value = {
                 "error": "Order 'ORD-9999' not found",
@@ -111,7 +111,7 @@ class TestGetCustomerHandler:
             "risk_flag": False,
             "data_source": "postgresql",
         }
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_customer.return_value = mcp_response
             MockCls.return_value = inst
@@ -127,7 +127,7 @@ class TestGetCustomerHandler:
         assert result["data_source"] == "postgresql"
 
     async def test_unreachable_server_raises_connection_error(self):
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_customer.side_effect = ConnectionError("MCP server down")
             MockCls.return_value = inst
@@ -156,7 +156,7 @@ class TestGetShipmentHandler:
             "days_delayed": 26,
             "data_source": "postgresql",
         }
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_shipment.return_value = mcp_response
             MockCls.return_value = inst
@@ -171,7 +171,7 @@ class TestGetShipmentHandler:
         assert result["data_source"] == "postgresql"
 
     async def test_unreachable_server_raises_connection_error(self):
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_shipment.side_effect = TimeoutError("MCP timeout")
             MockCls.return_value = inst
@@ -200,7 +200,7 @@ class TestGetPaymentHandler:
             "duplicate_charge": True,
             "data_source": "postgresql",
         }
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_payment.return_value = mcp_response
             MockCls.return_value = inst
@@ -216,7 +216,7 @@ class TestGetPaymentHandler:
         assert result["data_source"] == "postgresql"
 
     async def test_unreachable_server_raises_connection_error(self):
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             inst = AsyncMock()
             inst.get_payment.side_effect = RuntimeError("server error")
             MockCls.return_value = inst

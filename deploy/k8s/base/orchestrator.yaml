@@ -59,7 +59,7 @@ spec:
       containers:
         - name: orchestrator
           image: novasupport
-          command: ["python", "-m", "apps.orchestrator"]
+          command: ["python", "-m", "novasupport.orchestrator"]
           envFrom:
             - configMapRef:
                 name: novasupport-config

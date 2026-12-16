@@ -14,11 +14,9 @@ import asyncio
 
 from aiokafka import AIOKafkaConsumer
 
-from apps.worker.handlers import registry
-from apps.worker.service import WorkerService
-from config.settings import settings
-from streaming.producer import KafkaEventProducer
-from streaming.schemas import (
+from novasupport.config.settings import settings
+from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.streaming.schemas import (
     AgentCommand,
     AgentResult,
     TaskStatus,
@@ -26,6 +24,8 @@ from streaming.schemas import (
     deserialize_result,
     new_id,
 )
+from novasupport.worker.handlers import registry
+from novasupport.worker.service import WorkerService
 
 BOOTSTRAP = settings.kafka.bootstrap_servers
 
