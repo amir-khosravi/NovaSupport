@@ -51,12 +51,12 @@ jobs:
   integration-tests:
     name: Integration tests (Postgres, Redis, Qdrant, Redpanda)
     runs-on: ubuntu-latest
-    # Postgres and Redis come from the AWS ECR Public mirror of the official Docker images
-    # (same images, same tags). Anonymous Docker Hub pulls from shared GitHub runners hit
-    # Docker Hub's rate limit (429) and fail the job before any test runs.
+    # Images come from mirror.gcr.io, Google's read-through cache of Docker Hub (same images,
+    # same tags). Anonymous Docker Hub pulls from shared GitHub runners hit Docker Hub's
+    # rate limit (429) and fail the job before any test runs.
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: novasupport
           POSTGRES_USER: novasupport
@@ -66,13 +66,13 @@ jobs:
           --health-cmd "pg_isready -U novasupport -d novasupport"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
-        image: public.ecr.aws/docker/library/redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
       qdrant:
-        image: qdrant/qdrant:v1.9.4
+        image: mirror.gcr.io/qdrant/qdrant:v1.9.4
         ports: ["6333:6333"]
     env:
       POSTGRES_URL: postgresql+asyncpg://novasupport:novasupport_secret@localhost:5432/novasupport
@@ -85,7 +85,7 @@ jobs:
       # Service containers cannot take a start command, so Redpanda runs here.
       - name: Start Redpanda
         run: |
-          docker run -d --name redpanda -p 9094:9094 redpandadata/redpanda:v24.1.7 \
+          docker run -d --name redpanda -p 9094:9094 mirror.gcr.io/redpandadata/redpanda:v24.1.7 \
             redpanda start --mode dev-container --smp 1 \
             --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:9094 \
             --advertise-kafka-addr internal://localhost:9092,external://localhost:9094
