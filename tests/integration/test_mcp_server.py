@@ -68,7 +68,9 @@ class TestQueryOrder:
 
     async def test_includes_shipping_fee_from_payments(self, pool):
         result = await query_order(pool, "ORD-0001")
-        assert float(result["shipping_fee"]) == pytest.approx(24.99)
+        assert float(result["shipping_fee"]) == pytest.approx(
+            12.99
+        )  # express fee in generate_operational_data.py
 
     async def test_includes_items(self, pool):
         result = await query_order(pool, "ORD-0001")
@@ -94,7 +96,9 @@ class TestQueryPayment:
 
     async def test_shipping_fee_matches_order(self, pool):
         result = await query_payment(pool, "ORD-0001")
-        assert float(result["shipping_fee"]) == pytest.approx(24.99)
+        assert float(result["shipping_fee"]) == pytest.approx(
+            12.99
+        )  # express fee in generate_operational_data.py
 
     async def test_duplicate_charge_flag(self, pool):
         result = await query_payment(pool, "ORD-0001")
