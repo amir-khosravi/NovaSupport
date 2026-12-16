@@ -415,3 +415,34 @@ class TestResultBus:
                 correlation_id="NONEXISTENT",
             )
         )
+
+
+class TestFailedTaskResults:
+    """A worker's FAILED result must stop the workflow, not continue on defaults."""
+
+    async def test_failed_triage_raises_instead_of_defaulting(self):
+        import pytest
+
+        from apps.orchestrator.graph import TaskFailedError
+
+        ctx, bus = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
+
+        def resolve_failed(task_type_value: str, workflow_id: str = "WF-TEST") -> None:
+            future = bus._pending.pop(0)
+            future.set_result(
+                AgentResult(
+                    workflow_id=workflow_id,
+                    ticket_id="TKT-TEST",
+                    task_id=new_id(),
+                    task_type=task_type_value,
+                    status=TaskStatus.FAILED,
+                    result={},
+                    error="LLM schema validation failed",
+                    correlation_id=new_id(),
+                )
+            )
+
+        bus.resolve_next = resolve_failed  # type: ignore[method-assign]
+
+        with pytest.raises(TaskFailedError, match="triage_ticket"):
+            await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})

@@ -61,11 +61,25 @@ from config.settings import settings
 from observability.metrics import inc_workflows_completed, inc_workflows_escalated
 from persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 from streaming.producer import KafkaEventProducer
-from streaming.schemas import AgentCommand, AgentResult, TaskType, new_id
+from streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
 
 logger = logging.getLogger(__name__)
 
 COMMAND_TIMEOUT = 30.0  # seconds to wait for a worker result
+
+
+class TaskFailedError(RuntimeError):
+    """A worker reported FAILED for a step; the workflow must not continue on defaults."""
+
+    def __init__(self, result: AgentResult) -> None:
+        super().__init__(f"{result.task_type} failed: {result.error or 'no error message'}")
+        self.result = result
+
+
+def _raise_if_failed(result: AgentResult) -> AgentResult:
+    if result.status == TaskStatus.FAILED.value:
+        raise TaskFailedError(result)
+    return result
 
 
 # ── Dependency container ──────────────────────────────────────────────────────
@@ -127,7 +141,7 @@ async def _dispatch_and_wait(
         )
 
     logger.info("Received    task_type=%-25s  status=%s", task_type.value, result.status)
-    return result
+    return _raise_if_failed(result)
 
 
 async def _dispatch_parallel(
@@ -190,7 +204,7 @@ async def _dispatch_parallel(
         ", ".join(type_names),
         state["workflow_id"],
     )
-    return list(results)
+    return [_raise_if_failed(r) for r in results]
 
 
 def _ctx(config: RunnableConfig) -> WorkflowContext:

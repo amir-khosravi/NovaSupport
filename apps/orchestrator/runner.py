@@ -21,10 +21,18 @@ from langchain_core.runnables import RunnableConfig
 
 from apps.orchestrator.graph import WorkflowContext, workflow
 from apps.orchestrator.result_bus import ResultBus
+from apps.orchestrator.step_events import emit_step
 from config.settings import settings
+from observability.metrics import inc_workflows_failed
+from persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 from streaming.consumer import KafkaEventConsumer
 from streaming.producer import KafkaEventProducer
 from streaming.schemas import TicketCreatedEvent, deserialize_ticket_created
+
+FAILED_CUSTOMER_MESSAGE = (
+    "We could not finish processing your request automatically. "
+    "A member of our support team will review it and contact you within 24 hours."
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +50,7 @@ class OrchestratorRunner:
         bootstrap_servers: str | None = None,
         result_group_id: str = "novasupport-orchestrator-results",
         ticket_group_id: str = "novasupport-orchestrator-tickets",
+        repo: WorkflowRepository | None = None,
     ) -> None:
         self._bootstrap = bootstrap_servers or settings.kafka.bootstrap_servers
         self._result_group_id = result_group_id
@@ -53,10 +62,21 @@ class OrchestratorRunner:
         self._consumer_task: asyncio.Task | None = None
         self._workflow_tasks: set[asyncio.Task] = set()
         self._redis: Any = None
+        self._repo = repo
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
+    async def _connect_repository(self) -> WorkflowRepository:
+        """PostgreSQL is the system of record for every ticket: refuse to run without it."""
+        repo = await WorkflowRepository.from_settings()
+        if not repo.is_connected:
+            raise RuntimeError("OrchestratorRunner needs PostgreSQL to record workflow state")
+        return repo
+
     async def start(self) -> None:
+        if self._repo is None:
+            self._repo = await self._connect_repository()
+
         try:
             import redis.asyncio as aioredis
 
@@ -111,6 +131,8 @@ class OrchestratorRunner:
             await self._producer.stop()
         if self._redis:
             await self._redis.aclose()
+        if self._repo is not None:
+            await self._repo.close()
 
         logger.info("OrchestratorRunner stopped")
 
@@ -180,6 +202,7 @@ class OrchestratorRunner:
         ctx = WorkflowContext(
             producer=self._producer,
             result_bus=self._result_bus,
+            repo=self._repo,
             redis=self._redis,
         )
 
@@ -211,3 +234,34 @@ class OrchestratorRunner:
                 ticket.ticket_id,
                 exc,
             )
+            await self._fail_workflow(ticket, exc)
+
+    async def _fail_workflow(self, ticket: TicketCreatedEvent, exc: Exception) -> None:
+        """
+        Terminal state for a workflow that crashed or timed out.
+
+        Saves status=failed so the ticket is visible to the support team, and
+        sends a final SSE event so the browser stops waiting.
+        """
+        reason = f"{type(exc).__name__}: {exc}"
+        inc_workflows_failed()
+        if self._repo is not None:
+            await self._repo.save(
+                WorkflowRecord(
+                    workflow_id=ticket.workflow_id,
+                    ticket_id=ticket.ticket_id,
+                    customer_id=ticket.customer_id,
+                    order_id=ticket.order_id,
+                    status="failed",
+                    final_response=FAILED_CUSTOMER_MESSAGE,
+                    escalation_reason=reason,
+                )
+            )
+        await emit_step(
+            self._redis,
+            ticket.workflow_id,
+            "failed",
+            "Handed to the support team",
+            {"reason": "processing_error", "final_response": FAILED_CUSTOMER_MESSAGE},
+            done=True,
+        )

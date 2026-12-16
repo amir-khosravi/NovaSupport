@@ -71,6 +71,10 @@ class WorkflowRepository:
             logger.warning("WorkflowRepository: DB unavailable (%s) — running in no-op mode", exc)
             return cls(None)
 
+    @property
+    def is_connected(self) -> bool:
+        return self._pool is not None
+
     async def close(self) -> None:
         if self._pool is not None:
             await self._pool.close()

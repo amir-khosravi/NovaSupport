@@ -222,6 +222,11 @@
       border-color: rgba(245,158,11,0.25);
       color: #fcd34d;
     }
+    .tag.red {
+      background: rgba(239,68,68,0.12);
+      border-color: rgba(239,68,68,0.25);
+      color: #fca5a5;
+    }
 
     .step-passage {
       margin-top: 0.5rem;
@@ -527,10 +532,21 @@
       case 'escalate':
         streamDone = true;
         addStepCard(label, [
-          { label: 'Reason', value: 'Quality check failed', color: 'yellow' },
+          { label: 'Reason', value: data.reason || 'Specialist review required', color: 'yellow' },
         ], null, 'escalate');
         showFinalResponse('escalated', 0, data.final_response);
         setStatus('⚠️ Escalated to human agent', true);
+        if (activeSSE) { activeSSE.close(); activeSSE = null; }
+        document.getElementById('submit-btn').disabled = false;
+        break;
+
+      case 'failed':
+        streamDone = true;
+        addStepCard(label, [
+          { label: 'Status', value: 'Handed to the support team', color: 'red' },
+        ], null, 'error');
+        showFinalResponse('escalated', 0, data.final_response);
+        setStatus('Could not finish automatically', true);
         if (activeSSE) { activeSSE.close(); activeSSE = null; }
         document.getElementById('submit-btn').disabled = false;
         break;
