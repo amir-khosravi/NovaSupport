@@ -209,26 +209,23 @@ graph LR
 
 ```
 novasupport/
-├── 🤖 agents/
-│   ├── triage.py          # LLM ticket classification
-│   ├── resolver.py        # LLM resolution (6 action types)
-│   └── responder.py       # LLM customer reply generation
-│
-├── 📱 apps/
-│   ├── api/               # FastAPI + SSE real-time streaming
-│   ├── orchestrator/      # LangGraph multi-step workflow
-│   └── worker/            # Kafka consumers + task handlers
-│
-├── 📚 rag/
-│   ├── indexer.py         # Chunk → embed → upsert to Qdrant
-│   ├── retriever.py       # Semantic search via httpx
-│   └── embedder.py        # all-MiniLM-L6-v2 (384-dim)
-│
-├── 🔌 mcp_servers/        # MCP protocol server for PostgreSQL
-├── 📡 streaming/          # Kafka schemas, producer, consumer
-├── 🏗️ infrastructure/     # Docker, Kafka topics, Prometheus
-├── 📊 observability/      # Logging + metrics
-└── 🧪 tests/              # Unit + integration + evaluation
+├── src/novasupport/          # The application, one installable package
+│   ├── api/                  # FastAPI intake + SSE real-time stream + static UI
+│   ├── orchestrator/         # LangGraph multi-step workflow
+│   ├── worker/               # Kafka consumers + task handlers
+│   ├── agents/               # LLM triage, resolver, responder
+│   ├── rag/                  # Chunk, embed (all-MiniLM-L6-v2), index and search Qdrant
+│   ├── mcp_servers/          # MCP server and client for PostgreSQL operational data
+│   ├── streaming/            # Kafka schemas, producer, consumer
+│   ├── persistence/          # Workflow state repository (PostgreSQL)
+│   ├── observability/        # Logging + metrics
+│   ├── evaluation/           # Offline LLM quality evaluation
+│   └── config/               # Settings, read from environment
+├── infrastructure/           # Init job, Kafka topics, SQL schema, Prometheus
+├── scripts/                  # Data generation, seeding, benchmarks
+├── deploy/                   # Kustomize manifests, Terraform for Azure
+├── docs/adr/                 # Architecture decision records
+└── tests/                    # Unit, integration, evaluation
 ```
 
 ---
@@ -246,23 +243,23 @@ docker compose up -d redpanda postgres redis qdrant
 ```bash
 python scripts/seed_database.py              # Seed PostgreSQL (20 customers, 50 orders)
 python infrastructure/kafka/create_topics.py # Create 7 Kafka topics
-python -m rag.indexer                        # Index 73 policy chunks into Qdrant
+python -m novasupport.rag.indexer                        # Index 73 policy chunks into Qdrant
 ```
 
 ### 3 — Launch Services
 
 ```bash
 # Terminal 1 — MCP Server
-python -m mcp_servers.operational_data.server
+python -m novasupport.mcp_servers.operational_data.server
 
 # Terminal 2 — API + UI
-uvicorn apps.api.main:app --reload
+uvicorn novasupport.api.main:app --reload
 
 # Terminal 3 — Orchestrator
-python -m apps.orchestrator
+python -m novasupport.orchestrator
 
 # Terminal 4 — Workers
-python -m apps.worker --id worker-1 --count 3
+python -m novasupport.worker --id worker-1 --count 3
 ```
 
 ### 4 — Open Browser

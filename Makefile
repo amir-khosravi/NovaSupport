@@ -82,7 +82,7 @@ ps:
 infra:
 	$(COMPOSE) up -d redpanda postgres redis qdrant
 	@echo "Infrastructure ready. Run apps locally with:"
-	@echo "  KAFKA_BOOTSTRAP_SERVERS=localhost:9094 python -m apps.api.main"
+	@echo "  KAFKA_BOOTSTRAP_SERVERS=localhost:9094 python -m novasupport.api.main"
 
 infra-down:
 	$(COMPOSE) stop redpanda kafka-ui postgres redis qdrant

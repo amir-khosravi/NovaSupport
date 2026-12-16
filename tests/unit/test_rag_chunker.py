@@ -1,6 +1,6 @@
 """Unit tests for the RAG markdown chunker."""
 
-from rag.chunker import chunk_markdown_file, load_all_chunks
+from novasupport.rag.chunker import chunk_markdown_file, load_all_chunks
 
 SAMPLE_MD = """\
 # Express Delivery Policy

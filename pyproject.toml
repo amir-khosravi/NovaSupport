@@ -68,18 +68,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = [
-    "apps",
-    "agents",
-    "graph",
-    "streaming",
-    "mcp_servers",
-    "mcp_clients",
-    "rag",
-    "persistence",
-    "observability",
-    "evaluation",
-]
+packages = ["src/novasupport"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -96,6 +85,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
+src = ["src", "."]
 target-version = "py312"
 
 [tool.ruff.lint]
@@ -110,7 +100,8 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.12"
-files = ["agents", "apps", "config", "evaluation", "mcp_servers", "observability", "persistence", "rag", "streaming"]
+files = ["src/novasupport"]
+mypy_path = "src"
 plugins = ["pydantic.mypy"]
 strict = false
 warn_unused_ignores = true

@@ -3,7 +3,7 @@ Integration tests for the RAG pipeline.
 
 Requires:
   - Qdrant running:  docker compose --profile rag up -d qdrant
-  - Index loaded:    python -m rag.indexer
+  - Index loaded:    python -m novasupport.rag.indexer
 
 Tests verify:
   - express_delivery_policy ranks #1 for the demo scenario query
@@ -13,8 +13,8 @@ Tests verify:
 
 from __future__ import annotations
 
-from rag.retriever import PolicyRetriever, search
-from streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.rag.retriever import PolicyRetriever, search
+from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
 
 
 class TestRetrieverSearch:
@@ -121,7 +121,7 @@ class TestRetrievePolicyHandler:
         RETRIEVE_POLICY handler must return real Qdrant results (not mock).
         Verifies: retrieval_method == 'qdrant_semantic' and sources have content.
         """
-        from apps.worker.handlers import registry
+        from novasupport.worker.handlers import registry
 
         cmd = AgentCommand(
             workflow_id=new_id(),
@@ -147,7 +147,7 @@ class TestRetrievePolicyHandler:
         The returned passage must contain the express delay refund rule.
         This is the ground-truth assertion for the whole RAG pipeline.
         """
-        from apps.worker.handlers import registry
+        from novasupport.worker.handlers import registry
 
         cmd = AgentCommand(
             workflow_id=new_id(),

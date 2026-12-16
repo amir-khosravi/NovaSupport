@@ -26,7 +26,7 @@ SCHEMA_SQL = Path(__file__).parent.parent / "infrastructure" / "postgres" / "sch
 
 
 def _asyncpg_dsn() -> str:
-    from config.settings import settings
+    from novasupport.config.settings import settings
 
     return settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")
 

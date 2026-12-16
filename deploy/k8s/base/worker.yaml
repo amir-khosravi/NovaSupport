@@ -61,7 +61,7 @@ spec:
       containers:
         - name: worker
           image: novasupport
-          command: ["python", "-m", "apps.worker"]
+          command: ["python", "-m", "novasupport.worker"]
           # $(POD_NAME) is expanded by Kubernetes, so each pod logs its own worker ID
           args: ["--id", "$(POD_NAME)", "--count", "3"]
           env:

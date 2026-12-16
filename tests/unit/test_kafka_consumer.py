@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from aiokafka import TopicPartition
 
-from streaming.consumer import KafkaEventConsumer
+from novasupport.streaming.consumer import KafkaEventConsumer
 
 
 def _record(offset: int) -> Any:

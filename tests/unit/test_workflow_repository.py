@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from persistence.workflow_repository import WorkflowRecord, WorkflowRepository
+from novasupport.persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -237,7 +237,7 @@ class TestGraphIntegration:
     async def test_complete_node_calls_repo_save(self):
         from langchain_core.runnables import RunnableConfig
 
-        from apps.orchestrator.graph import WorkflowContext, complete_ticket_node
+        from novasupport.orchestrator.graph import WorkflowContext, complete_ticket_node
 
         mock_repo = MagicMock()
         mock_repo.save = AsyncMock()
@@ -270,7 +270,7 @@ class TestGraphIntegration:
     async def test_escalate_node_calls_repo_save(self):
         from langchain_core.runnables import RunnableConfig
 
-        from apps.orchestrator.graph import WorkflowContext, escalate_ticket_node
+        from novasupport.orchestrator.graph import WorkflowContext, escalate_ticket_node
 
         mock_repo = MagicMock()
         mock_repo.save = AsyncMock()
@@ -300,7 +300,7 @@ class TestGraphIntegration:
         """repo=None must not raise — DB is optional."""
         from langchain_core.runnables import RunnableConfig
 
-        from apps.orchestrator.graph import WorkflowContext, complete_ticket_node
+        from novasupport.orchestrator.graph import WorkflowContext, complete_ticket_node
 
         ctx = WorkflowContext(
             producer=MagicMock(),

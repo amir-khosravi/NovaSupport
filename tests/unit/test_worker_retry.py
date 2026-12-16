@@ -20,9 +20,9 @@ from unittest.mock import AsyncMock
 
 from tenacity import wait_none
 
-from apps.worker.registry import HandlerRegistry
-from apps.worker.service import _IDEMPOTENCY_TTL, WorkerService
-from streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
+from novasupport.streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
+from novasupport.worker.registry import HandlerRegistry
+from novasupport.worker.service import _IDEMPOTENCY_TTL, WorkerService
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -117,7 +117,7 @@ class TestRetryOnTransientError:
 
     async def test_retry_count_is_max_retries(self):
         """Number of attempts is capped at settings.worker.max_retries."""
-        from config.settings import settings
+        from novasupport.config.settings import settings
 
         registry = HandlerRegistry()
         attempts = []
