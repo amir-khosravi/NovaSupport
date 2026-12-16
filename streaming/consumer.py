@@ -15,7 +15,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from types import TracebackType
 
-from aiokafka import AIOKafkaConsumer, ConsumerRecord
+from aiokafka import AIOKafkaConsumer, ConsumerRecord, TopicPartition
 
 from config.settings import settings
 
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 # Type alias: handler receives raw bytes, returns nothing (processes in-place)
 MessageHandler = Callable[[ConsumerRecord], Awaitable[None]]
+# Called once a message has failed max_attempts times, before its offset is committed.
+GiveUpHandler = Callable[[ConsumerRecord, Exception], Awaitable[None]]
 
 
 class KafkaEventConsumer:
@@ -49,8 +51,14 @@ class KafkaEventConsumer:
         group_id: str | None = None,
         bootstrap_servers: str | None = None,
         auto_offset_reset: str = "earliest",
+        max_attempts: int = 5,
+        retry_backoff_s: float = 1.0,
+        on_give_up: GiveUpHandler | None = None,
     ) -> None:
         self._topic = topic
+        self._max_attempts = max_attempts
+        self._retry_backoff_s = retry_backoff_s
+        self._on_give_up = on_give_up
         self._handler = handler
         self._group_id = group_id or settings.kafka.consumer_group
         self._bootstrap = bootstrap_servers or settings.kafka.bootstrap_servers
@@ -85,34 +93,59 @@ class KafkaEventConsumer:
 
     async def run(self) -> None:
         """
-        Poll for messages in a loop until stop() is called or cancelled.
+        Process messages in order until stop() is called or cancelled.
 
-        Commit order per message:
-          1. Receive message
-          2. Call handler  ← if this crashes, offset is NOT committed
-          3. Commit offset ← only reaches here on success
+        Kafka commits a position, not a message: committing offset N+1 marks every
+        earlier message done. So a failed message must be dealt with before the
+        consumer moves past it:
+          1. Handler fails  -> seek back to the same offset and retry after a backoff
+          2. Fails max_attempts times -> on_give_up (e.g. dead-letter it), then commit
+          3. Handler succeeds -> commit
         """
         if self._consumer is None:
             raise RuntimeError("Consumer not started")
 
+        attempts: dict[tuple[int, int], int] = {}
         try:
             async for record in self._consumer:
                 if not self._running:
                     break
+                key = (record.partition, record.offset)
                 try:
                     await self._handler(record)
-                    # Manual commit — only after handler succeeds
-                    await self._consumer.commit()
-                except Exception:
-                    logger.exception(
-                        "Handler failed — offset not committed, message will be redelivered",
+                except Exception as exc:
+                    attempts[key] = attempts.get(key, 0) + 1
+                    if attempts[key] < self._max_attempts:
+                        logger.warning(
+                            "Handler failed (attempt %d/%d) — redelivering",
+                            attempts[key],
+                            self._max_attempts,
+                            exc_info=True,
+                            extra={
+                                "topic": record.topic,
+                                "partition": record.partition,
+                                "offset": record.offset,
+                            },
+                        )
+                        self._consumer.seek(
+                            TopicPartition(record.topic, record.partition), record.offset
+                        )
+                        await asyncio.sleep(self._retry_backoff_s * 2 ** (attempts[key] - 1))
+                        continue
+                    logger.error(
+                        "Handler failed %d times — giving up on this message",
+                        attempts[key],
+                        exc_info=True,
                         extra={
                             "topic": record.topic,
                             "partition": record.partition,
                             "offset": record.offset,
                         },
                     )
-                    # Do NOT commit. On restart, message will be reprocessed.
+                    if self._on_give_up is not None:
+                        await self._on_give_up(record, exc)
+                attempts.pop(key, None)
+                await self._consumer.commit()
         except asyncio.CancelledError:
             logger.info("Consumer cancelled, shutting down cleanly")
         finally:
