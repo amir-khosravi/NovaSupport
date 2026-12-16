@@ -222,6 +222,11 @@
       border-color: rgba(245,158,11,0.25);
       color: #fcd34d;
     }
+    .tag.red {
+      background: rgba(239,68,68,0.12);
+      border-color: rgba(239,68,68,0.25);
+      color: #fca5a5;
+    }
 
     .step-passage {
       margin-top: 0.5rem;
@@ -314,7 +319,7 @@
 
     <div class="field">
       <label>Customer ID</label>
-      <input id="customer-id" type="text" value="C-0001" placeholder="e.g. C-0001" />
+      <input id="customer-id" type="text" value="C-0020" placeholder="e.g. C-0020" />
     </div>
 
     <div class="field">
@@ -324,7 +329,7 @@
 
     <div class="field">
       <label>Message</label>
-      <textarea id="message" placeholder="Describe your issue...">My express delivery is 5 days late. I paid extra for express shipping and it still hasn't arrived. I want a refund for the shipping fee.</textarea>
+      <textarea id="message" placeholder="Describe your issue...">My express delivery is very late. I paid extra for express shipping and it still hasn't arrived. I want a refund for the shipping fee.</textarea>
     </div>
 
     <div class="field">
@@ -368,10 +373,10 @@
 
 <script>
   const SCENARIOS = {
-    delay:   { cid: 'C-0001', oid: 'ORD-0001', msg: 'My express delivery is 5 days late. I paid extra for express shipping and it still hasn\'t arrived. I want a refund for the shipping fee.' },
-    billing: { cid: 'C-0001', oid: '',         msg: 'I was charged twice for the same order. I can see two identical charges on my credit card. Please refund the duplicate charge immediately.' },
-    damage:  { cid: 'C-0001', oid: '',         msg: 'The item I received was completely damaged. The box was crushed and the product inside is broken. I need a replacement or a full refund.' },
-    inquiry: { cid: 'C-0001', oid: '',         msg: 'What is your return policy? I bought a product last month and I\'m not happy with it. How long do I have to return it?' },
+    delay:   { cid: 'C-0020', oid: 'ORD-0001', msg: 'My express delivery is very late. I paid extra for express shipping and it still hasn\'t arrived. I want a refund for the shipping fee.' },
+    billing: { cid: 'C-0020', oid: 'ORD-0001', msg: 'I was charged twice for the same order. I can see two identical charges on my credit card. Please refund the duplicate charge immediately.' },
+    damage:  { cid: 'C-0020', oid: 'ORD-0004', msg: 'The item I received was completely damaged. The box was crushed and the product inside is broken. I need a replacement or a full refund.' },
+    inquiry: { cid: 'C-0020', oid: '',         msg: 'What is your return policy? I bought a product last month and I\'m not happy with it. How long do I have to return it?' },
   };
 
   function setScenario(key) {
@@ -527,10 +532,21 @@
       case 'escalate':
         streamDone = true;
         addStepCard(label, [
-          { label: 'Reason', value: 'Quality check failed', color: 'yellow' },
+          { label: 'Reason', value: data.reason || 'Specialist review required', color: 'yellow' },
         ], null, 'escalate');
         showFinalResponse('escalated', 0, data.final_response);
         setStatus('⚠️ Escalated to human agent', true);
+        if (activeSSE) { activeSSE.close(); activeSSE = null; }
+        document.getElementById('submit-btn').disabled = false;
+        break;
+
+      case 'failed':
+        streamDone = true;
+        addStepCard(label, [
+          { label: 'Status', value: 'Handed to the support team', color: 'red' },
+        ], null, 'error');
+        showFinalResponse('escalated', 0, data.final_response);
+        setStatus('Could not finish automatically', true);
         if (activeSSE) { activeSSE.close(); activeSSE = null; }
         document.getElementById('submit-btn').disabled = false;
         break;

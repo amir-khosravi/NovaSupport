@@ -59,6 +59,11 @@ WORKFLOWS_ESCALATED = _get_or_create_counter(
     "Number of workflows that were escalated to a human agent",
 )
 
+WORKFLOWS_FAILED = _get_or_create_counter(
+    "novasupport_workflows_failed_total",
+    "Number of workflows that crashed or timed out and were saved as failed",
+)
+
 DLQ_MESSAGES = _get_or_create_counter(
     "novasupport_dlq_messages_total",
     "Number of messages sent to the Dead Letter Queue",
@@ -97,6 +102,10 @@ def inc_workflows_completed(action: str = "unknown") -> None:
 def inc_workflows_escalated() -> None:
     if WORKFLOWS_ESCALATED is not None:
         WORKFLOWS_ESCALATED.inc()
+
+
+def inc_workflows_failed() -> None:
+    WORKFLOWS_FAILED.inc()
 
 
 def inc_dlq(task_type: str = "unknown") -> None:

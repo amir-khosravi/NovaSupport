@@ -20,7 +20,7 @@ class EvalCase:
     message: str
     expected_category: str
     expected_action: str
-    customer_id: str = "C-0001"
+    customer_id: str = "C-0020"
     order_id: str | None = None
     language: str = "en"
     # Soft keywords — response_quality is measured by how many appear
@@ -36,7 +36,7 @@ EVAL_DATASET: list[EvalCase] = [
     EvalCase(
         case_id="EVAL-001",
         description="Express delivery 5 days late — should trigger shipping refund",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "My express delivery is 5 days late. "
@@ -51,7 +51,7 @@ EVAL_DATASET: list[EvalCase] = [
     EvalCase(
         case_id="EVAL-002",
         description="Express delivery delay — phrased as a question",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "Where is my order? It was supposed to arrive via express 3 days ago "
@@ -70,7 +70,7 @@ EVAL_DATASET: list[EvalCase] = [
             "How long does standard shipping usually take?"
         ),
         expected_category="delivery_delay",
-        expected_action="provide_info",
+        expected_action="provide_information",
         response_keywords=["delivery", "shipping"],
         requires_db=False,
     ),
@@ -83,8 +83,8 @@ EVAL_DATASET: list[EvalCase] = [
             "I can see two identical charges on my credit card statement. "
             "Please refund the duplicate charge immediately."
         ),
-        expected_category="billing_dispute",
-        expected_action="process_refund",
+        expected_category="billing_issue",
+        expected_action="reverse_duplicate_charge",
         response_keywords=["charge", "refund"],
         requires_db=False,
     ),
@@ -95,8 +95,8 @@ EVAL_DATASET: list[EvalCase] = [
             "How long does it take to get a refund? "
             "I returned a product last week and haven't received my money back."
         ),
-        expected_category="billing_dispute",
-        expected_action="provide_info",
+        expected_category="refund_request",
+        expected_action="provide_information",
         response_keywords=["refund", "days"],
         requires_db=False,
     ),
@@ -109,8 +109,8 @@ EVAL_DATASET: list[EvalCase] = [
             "The box was crushed and the product inside is broken. "
             "I need a replacement or a full refund."
         ),
-        expected_category="product_issue",
-        expected_action="replacement",
+        expected_category="wrong_item",
+        expected_action="send_replacement",
         response_keywords=["damaged", "replacement", "refund"],
         requires_db=False,
     ),
@@ -121,8 +121,8 @@ EVAL_DATASET: list[EvalCase] = [
             "You sent me the wrong product. I ordered a blue jacket size M "
             "but received a red one in size XL. Please send the correct item."
         ),
-        expected_category="product_issue",
-        expected_action="replacement",
+        expected_category="wrong_item",
+        expected_action="send_replacement",
         response_keywords=["wrong", "correct", "replace"],
         requires_db=False,
     ),
@@ -134,7 +134,7 @@ EVAL_DATASET: list[EvalCase] = [
             "What is your return policy? I bought a product last month and I'm not happy with it."
         ),
         expected_category="general_inquiry",
-        expected_action="provide_info",
+        expected_action="provide_information",
         response_keywords=["return", "policy"],
         requires_db=False,
     ),
@@ -143,14 +143,14 @@ EVAL_DATASET: list[EvalCase] = [
         description="Account / order status question",
         message=("Can you tell me the status of my account? I'm trying to see my order history."),
         expected_category="general_inquiry",
-        expected_action="provide_info",
+        expected_action="provide_information",
         response_keywords=["account", "order"],
         requires_db=False,
     ),
     EvalCase(
         case_id="EVAL-010",
         description="Aggressive tone — should still classify correctly",
-        customer_id="C-0001",
+        customer_id="C-0020",
         order_id="ORD-0001",
         message=(
             "This is absolutely unacceptable! My express order is LATE again! "

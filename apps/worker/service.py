@@ -1,12 +1,12 @@
 """
-NovaSupport Worker Service — Phase 11: Reliability.
+NovaSupport Worker Service: consume AgentCommands, run handlers, publish AgentResults.
 
 Flow per message:
   1. Deserialize AgentCommand (poison-pill protection)
   2. Idempotency check via Redis — skip if task_id already processed
   3. Dispatch with exponential-backoff retry (transient errors only)
-     • All retries exhausted → publish to DLQ, commit offset
-     • Non-transient error  → publish FAILED result, re-raise (no commit)
+     • Retries exhausted, or a non-transient error →
+       publish the command to the DLQ and a FAILED result, commit offset
   4. Mark task_id processed in Redis (TTL = 24 h)
   5. Publish AgentResult(COMPLETED), consumer commits offset
 
@@ -15,9 +15,11 @@ Retry policy:
   Non-transient errors (ValueError, KeyError, …) fail immediately — no retry.
 
 DLQ:
-  After all retries fail, the command is published to agent.commands.dlq
-  as a JSON blob with the original payload + error + metadata.
-  The offset IS committed so the poison message doesn't re-deliver forever.
+  A failed command is published to agent.commands.dlq as a JSON blob with the
+  original payload + error + metadata, so it can be inspected and replayed.
+  The FAILED result lets the orchestrator end the ticket at once instead of
+  waiting for its timeout. If handling itself keeps failing (e.g. Kafka is
+  unreachable), KafkaEventConsumer redelivers, then dead-letters the raw record.
 
 Idempotency:
   Redis key  novasupport:dedup:<task_id>  with 24-hour TTL prevents
@@ -106,6 +108,7 @@ class WorkerService:
             group_id=self._group_id,
             bootstrap_servers=self._bootstrap,
             auto_offset_reset=self._auto_offset_reset,
+            on_give_up=self._dead_letter_record,
         )
         await self._consumer.start()
 
@@ -207,45 +210,38 @@ class WorkerService:
                 elapsed,
             )
 
-        except _RETRYABLE as exc:
-            # All retry attempts exhausted for a transient error → Dead Letter Queue
-            elapsed = time.monotonic() - t0
+        except Exception as exc:
+            # Transient errors arrive here after every retry is used; other errors
+            # at once, since they would fail the same way on redelivery. Either way:
+            # keep the command in the DLQ, tell the orchestrator now, and move on.
+            kind = "retries exhausted" if isinstance(exc, _RETRYABLE) else "non-retryable"
             logger.error(
-                "[%s] DLQ      task_type=%-25s  task_id=%s  elapsed=%.3fs  error=%s",
+                "[%s] Failed (%s)  task_type=%-25s  task_id=%s  elapsed=%.3fs  error=%s",
                 self.worker_id,
+                kind,
                 command.task_type,
                 command.task_id,
-                elapsed,
+                time.monotonic() - t0,
                 exc,
+                exc_info=not isinstance(exc, _RETRYABLE),
             )
             inc_dlq(task_type=str(command.task_type))
-            await self._send_to_dlq(command, str(exc))
-            return  # commit offset — message dead-lettered, don't re-deliver
-
-        except Exception as exc:
-            # Non-transient failure — notify orchestrator then re-raise (no commit)
-            elapsed = time.monotonic() - t0
-            logger.exception(
-                "[%s] Failed   task_type=%-25s  task_id=%s  elapsed=%.3fs  error=%s",
-                self.worker_id,
-                command.task_type,
-                command.task_id,
-                elapsed,
-                exc,
+            await self._send_to_dlq(command, f"{type(exc).__name__}: {exc}")
+            await self._publish_result(
+                AgentResult(
+                    workflow_id=command.workflow_id,
+                    ticket_id=command.ticket_id,
+                    task_id=command.task_id,
+                    task_type=command.task_type,
+                    status=TaskStatus.FAILED,
+                    result={},
+                    error=f"{type(exc).__name__}: {exc}",
+                    correlation_id=command.correlation_id,
+                    causation_id=command.event_id,
+                ),
+                command.workflow_id,
             )
-            failed = AgentResult(
-                workflow_id=command.workflow_id,
-                ticket_id=command.ticket_id,
-                task_id=command.task_id,
-                task_type=command.task_type,
-                status=TaskStatus.FAILED,
-                result={},
-                error=str(exc),
-                correlation_id=command.correlation_id,
-                causation_id=command.event_id,
-            )
-            await self._publish_result(failed, command.workflow_id)
-            raise  # keeps offset uncommitted → Kafka redelivers
+            return
 
         # 4. Mark processed (idempotency) + record duration metric ───────────
         await self._mark_processed(command.task_id)
@@ -340,6 +336,23 @@ class WorkerService:
                 )
         except Exception as exc:
             logger.error("[%s] Could not publish to DLQ: %s", self.worker_id, exc)
+
+    async def _dead_letter_record(self, record: ConsumerRecord, exc: Exception) -> None:
+        """Last resort when _handle_record itself keeps failing (e.g. Kafka publish errors)."""
+        payload = json.dumps(
+            {
+                "raw_value": record.value.decode("utf-8", errors="replace")
+                if record.value
+                else None,
+                "source_partition": record.partition,
+                "source_offset": record.offset,
+                "error": f"{type(exc).__name__}: {exc}",
+                "worker_id": self.worker_id,
+                "failed_at": datetime.now(UTC).isoformat(),
+            }
+        ).encode()
+        if self._producer:
+            await self._producer.send_raw(settings.kafka.dlq_topic, payload, key=None)
 
     # ── result publisher ──────────────────────────────────────────────────────
 

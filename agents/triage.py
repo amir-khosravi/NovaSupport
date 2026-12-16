@@ -12,15 +12,11 @@ from typing import Literal
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from streaming.schemas import TicketCategory
+
 
 class TriageResult(BaseModel):
-    category: Literal[
-        "delivery_delay",
-        "refund_request",
-        "wrong_item",
-        "billing_issue",
-        "general_inquiry",
-    ] = Field(description="Best-fit category for this support ticket")
+    category: TicketCategory = Field(description="Best-fit category for this support ticket")
     priority: Literal["high", "medium", "low"] = Field(
         description="high=urgent/financial; medium=standard issue; low=informational"
     )

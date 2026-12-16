@@ -4,6 +4,8 @@ Unit tests for the worker HandlerRegistry and all mock handlers.
 No Kafka needed — tests run against in-memory registry.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 
 from apps.worker.handlers import registry as default_registry
@@ -111,13 +113,25 @@ class TestTriageHandler:
 
 
 class TestGetOrderHandler:
+    # Field mapping and error handling are covered in test_mcp_client.py.
     async def test_returns_order_dict(self):
         cmd = _make_command(
             TaskType.GET_ORDER,
             {"order_id": "ORD-0001", "customer_id": "C-0001"},
         )
-        result = await default_registry.dispatch(cmd)
+        mcp_order = {
+            "order_id": "ORD-0001",
+            "customer_id": "C-0001",
+            "shipping_method": "express",
+            "total_amount": 100.0,
+            "items": [{"product_name": "Lamp"}],
+        }
+        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+            MockCls.return_value.get_order = AsyncMock(return_value=mcp_order)
+            result = await default_registry.dispatch(cmd)
+        assert result["found"] is True
         assert result["order_id"] == "ORD-0001"
+        assert result["customer_id"] == "C-0001"
         assert result["shipping_method"] == "express"
         assert "items" in result
 
@@ -128,24 +142,40 @@ class TestGetShipmentHandler:
             TaskType.GET_SHIPMENT,
             {"order_id": "ORD-0001"},
         )
-        result = await default_registry.dispatch(cmd)
+        mcp_shipment = {"order_id": "ORD-0001", "shipment_status": "delayed", "days_delayed": 5}
+        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+            MockCls.return_value.get_shipment = AsyncMock(return_value=mcp_shipment)
+            result = await default_registry.dispatch(cmd)
         assert result["shipment_status"] == "delayed"
-        # days_delayed comes from real DB when MCP server is running, or mock (5) otherwise
-        assert isinstance(result["days_delayed"], int)
-        assert result["days_delayed"] > 0
+        assert result["days_delayed"] == 5
 
 
 class TestRetrievePolicyHandler:
     # Full retriever tests (with live Qdrant) are in tests/integration/test_rag_pipeline.py.
-    # This unit test only verifies the handler returns valid structure.
 
-    async def test_delivery_delay_returns_valid_structure(self):
-        """Handler returns sources list with required fields (Qdrant or fallback)."""
+    async def test_qdrant_unavailable_raises_connection_error(self):
+        """No canned policy text: the worker retries, then the ticket fails visibly."""
         cmd = _make_command(
             TaskType.RETRIEVE_POLICY,
             {"category": "delivery_delay", "shipping_method": "express"},
         )
-        result = await default_registry.dispatch(cmd)
+        with patch("rag.retriever.PolicyRetriever.retrieve", side_effect=OSError("refused")):
+            with pytest.raises(ConnectionError):
+                await default_registry.dispatch(cmd)
+
+    async def test_delivery_delay_returns_valid_structure(self):
+        cmd = _make_command(
+            TaskType.RETRIEVE_POLICY,
+            {"category": "delivery_delay", "shipping_method": "express"},
+        )
+        hit = {
+            "policy_id": "express_delivery_policy",
+            "title": "Express Delivery Policy",
+            "passage": "Refund the express fee after 3 days.",
+            "relevance_score": 0.9,
+        }
+        with patch("rag.retriever.PolicyRetriever.retrieve", return_value=[hit]):
+            result = await default_registry.dispatch(cmd)
         assert len(result["sources"]) >= 1
         assert "retrieval_method" in result
         first = result["sources"][0]

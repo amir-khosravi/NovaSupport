@@ -2,8 +2,9 @@
 Task handlers for NovaSupport workers.
 
 GET_CUSTOMER / GET_ORDER / GET_PAYMENT / GET_SHIPMENT call the operational-data
-MCP server (Phase 9).  All handlers fall back to mock data when the MCP server
-or Qdrant is unavailable so unit and E2E tests run without external services.
+MCP server, and RETRIEVE_POLICY queries Qdrant. They never return mock data:
+an unreachable dependency raises ConnectionError (retried by the worker), and a
+missing record is reported as found=False so the orchestrator escalates.
 
 TaskType values (from streaming/schemas.py):
   TRIAGE_TICKET, GET_CUSTOMER, GET_ORDER, GET_PAYMENT,
@@ -17,7 +18,7 @@ import asyncio
 import logging
 
 from apps.worker.registry import HandlerRegistry
-from streaming.schemas import AgentCommand, TaskType
+from streaming.schemas import AgentCommand, ResolutionAction, TaskType, TicketCategory
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ async def handle_triage(cmd: AgentCommand) -> dict:
             result.priority,
         )
         return {
-            "category": result.category,
+            "category": TicketCategory(result.category).value,
             "priority": result.priority,
             "requires_order_lookup": result.requires_order_lookup,
             "requires_policy_retrieval": result.requires_policy_retrieval,
@@ -92,173 +93,118 @@ async def handle_triage(cmd: AgentCommand) -> dict:
     }
 
 
-@registry.register(TaskType.GET_CUSTOMER)
-async def handle_get_customer(cmd: AgentCommand) -> dict:
+async def _lookup(method: str, key: str) -> dict:
     """
-    Retrieve customer profile via the operational-data MCP server.
-    Falls back to mock data when the server is unavailable.
+    Call one operational-data MCP tool.
+
+    Returns the tool's dict. A dict with "error" means the record does not exist.
+    Raises ConnectionError when the server cannot be reached, so the worker's
+    retry policy applies; there is deliberately no mock fallback.
     """
     from mcp_servers.client import OperationalDataClient
 
-    customer_id = cmd.payload.get("customer_id", "UNKNOWN")
     try:
-        client = OperationalDataClient()
-        r = await client.get_customer(customer_id)
-        if "error" in r:
-            raise ValueError(r["error"])
-        return {
-            "customer_id": r.get("customer_id", customer_id),
-            # graph reads "name" and "tier" — map from DB column names
-            "name": r.get("full_name", r.get("name", "Unknown")),
-            "full_name": r.get("full_name", "Unknown"),
-            "email": r.get("email", ""),
-            "tier": r.get("account_status", r.get("tier", "standard")),
-            "account_status": r.get("account_status", "active"),
-            "preferred_language": r.get("preferred_language", "en"),
-            "risk_flag": r.get("risk_flag", False),
-            "data_source": r.get("data_source", "mcp"),
-        }
+        return await getattr(OperationalDataClient(), method)(key)
     except Exception as exc:
-        logger.warning("MCP unavailable for GET_CUSTOMER (%s) — using mock", exc)
-        await _think(0.1)
-        return {
-            "customer_id": customer_id,
-            "name": "Alex Johnson",
-            "full_name": "Alex Johnson",
-            "email": "alex.johnson@example.com",
-            "tier": "gold",
-            "account_status": "active",
-            "preferred_language": "en",
-            "risk_flag": False,
-            "data_source": "mock_mcp",
-        }
+        raise ConnectionError(f"operational-data MCP call {method} failed: {exc}") from exc
+
+
+def _not_found(r: dict, **ids: str) -> dict:
+    return {
+        "found": False,
+        "error": r.get("error", "not found"),
+        "data_source": "postgresql",
+        **ids,
+    }
+
+
+@registry.register(TaskType.GET_CUSTOMER)
+async def handle_get_customer(cmd: AgentCommand) -> dict:
+    """Retrieve a customer profile via the operational-data MCP server."""
+    customer_id = cmd.payload.get("customer_id", "")
+    r = await _lookup("get_customer", customer_id)
+    if "error" in r:
+        return _not_found(r, customer_id=customer_id)
+    return {
+        "found": True,
+        "customer_id": r.get("customer_id", customer_id),
+        # graph reads "name" and "tier" — map from DB column names
+        "name": r.get("full_name", r.get("name", "")),
+        "full_name": r.get("full_name", ""),
+        "email": r.get("email", ""),
+        "tier": r.get("account_status", r.get("tier", "standard")),
+        "account_status": r.get("account_status", "active"),
+        "preferred_language": r.get("preferred_language", "en"),
+        "risk_flag": r.get("risk_flag", False),
+        "data_source": r.get("data_source", "mcp"),
+    }
 
 
 @registry.register(TaskType.GET_ORDER)
 async def handle_get_order(cmd: AgentCommand) -> dict:
-    """
-    Retrieve order details via the operational-data MCP server.
-    Falls back to mock data when the server is unavailable.
-    """
-    from mcp_servers.client import OperationalDataClient
-
-    order_id = cmd.payload.get("order_id", "UNKNOWN")
-    customer_id = cmd.payload.get("customer_id", "UNKNOWN")
-    try:
-        client = OperationalDataClient()
-        r = await client.get_order(order_id)
-        if "error" in r:
-            raise ValueError(r["error"])
-        return {
-            "order_id": r.get("order_id", order_id),
-            "customer_id": r.get("customer_id", customer_id),
-            "shipping_method": r.get("shipping_method", "standard"),
-            "order_status": r.get("order_status", "unknown"),
-            # DB uses total_amount; graph reads order_total
-            "order_total": float(r.get("total_amount", r.get("order_total", 0.0))),
-            "shipping_fee": float(r.get("shipping_fee", 0.0)),
-            "currency": r.get("currency", "USD"),
-            "items": r.get("items", []),
-            "data_source": r.get("data_source", "mcp"),
-        }
-    except Exception as exc:
-        logger.warning("MCP unavailable for GET_ORDER (%s) — using mock", exc)
-        await _think(0.2)
-        return {
-            "order_id": order_id,
-            "customer_id": customer_id,
-            "shipping_method": "express",
-            "order_status": "shipped",
-            "order_total": 124.99,
-            "shipping_fee": 24.99,
-            "currency": "CAD",
-            "items": [
-                {"product_id": "P-001", "name": "Wireless Headphones", "qty": 1, "price": 124.99}
-            ],
-            "data_source": "mock_mcp",
-        }
+    """Retrieve order details via the operational-data MCP server."""
+    order_id = cmd.payload.get("order_id", "")
+    r = await _lookup("get_order", order_id)
+    if "error" in r:
+        return _not_found(r, order_id=order_id)
+    return {
+        "found": True,
+        "order_id": r.get("order_id", order_id),
+        # The order's owner, from the database — the orchestrator checks it
+        # against the ticket's customer. Never taken from the request.
+        "customer_id": r.get("customer_id"),
+        "shipping_method": r.get("shipping_method", "standard"),
+        "order_status": r.get("order_status", "unknown"),
+        # DB uses total_amount; graph reads order_total
+        "order_total": float(r.get("total_amount", r.get("order_total", 0.0))),
+        "shipping_fee": float(r.get("shipping_fee", 0.0)),
+        "currency": r.get("currency", "USD"),
+        "items": r.get("items", []),
+        "data_source": r.get("data_source", "mcp"),
+    }
 
 
 @registry.register(TaskType.GET_PAYMENT)
 async def handle_get_payment(cmd: AgentCommand) -> dict:
-    """
-    Retrieve payment details via the operational-data MCP server.
-    Falls back to mock data when the server is unavailable.
-    """
-    from mcp_servers.client import OperationalDataClient
-
-    order_id = cmd.payload.get("order_id", "UNKNOWN")
-    try:
-        client = OperationalDataClient()
-        r = await client.get_payment(order_id)
-        if "error" in r:
-            raise ValueError(r["error"])
-        return {
-            "order_id": r.get("order_id", order_id),
-            "payment_status": r.get("payment_status", "unknown"),
-            # DB uses payment_amount; keep amount_charged alias for compatibility
-            "amount_charged": float(r.get("payment_amount", r.get("amount_charged", 0.0))),
-            "shipping_fee": float(r.get("shipping_fee", 0.0)),
-            "currency": r.get("currency", "USD"),
-            "payment_method": r.get("payment_method", "unknown"),
-            "duplicate_charge": r.get("duplicate_charge", False),
-            "refund_status": r.get("refund_status", "none"),
-            "data_source": r.get("data_source", "mcp"),
-        }
-    except Exception as exc:
-        logger.warning("MCP unavailable for GET_PAYMENT (%s) — using mock", exc)
-        await _think(0.15)
-        return {
-            "order_id": order_id,
-            "payment_status": "completed",
-            "amount_charged": 124.99,
-            "shipping_fee": 24.99,
-            "currency": "CAD",
-            "payment_method": "credit_card",
-            "duplicate_charge": False,
-            "data_source": "mock_mcp",
-        }
+    """Retrieve payment details via the operational-data MCP server."""
+    order_id = cmd.payload.get("order_id", "")
+    r = await _lookup("get_payment", order_id)
+    if "error" in r:
+        return _not_found(r, order_id=order_id)
+    return {
+        "found": True,
+        "order_id": r.get("order_id", order_id),
+        "payment_status": r.get("payment_status", "unknown"),
+        # DB uses payment_amount; keep amount_charged alias for compatibility
+        "amount_charged": float(r.get("payment_amount", r.get("amount_charged", 0.0))),
+        "shipping_fee": float(r.get("shipping_fee", 0.0)),
+        "currency": r.get("currency", "USD"),
+        "payment_method": r.get("payment_method", "unknown"),
+        "duplicate_charge": r.get("duplicate_charge", False),
+        "refund_status": r.get("refund_status", "none"),
+        "data_source": r.get("data_source", "mcp"),
+    }
 
 
 @registry.register(TaskType.GET_SHIPMENT)
 async def handle_get_shipment(cmd: AgentCommand) -> dict:
-    """
-    Retrieve shipment tracking via the operational-data MCP server.
-    Falls back to mock data when the server is unavailable.
-    """
-    from mcp_servers.client import OperationalDataClient
-
-    order_id = cmd.payload.get("order_id", "UNKNOWN")
-    try:
-        client = OperationalDataClient()
-        r = await client.get_shipment(order_id)
-        if "error" in r:
-            raise ValueError(r["error"])
-        return {
-            "order_id": r.get("order_id", order_id),
-            "shipment_status": r.get("shipment_status", "unknown"),
-            "carrier": r.get("carrier", "Unknown"),
-            "tracking_number": r.get("tracking_number", ""),
-            "days_delayed": int(r.get("days_delayed", 0)),
-            "last_scan_location": r.get("last_location", r.get("last_scan_location", "")),
-            "estimated_delivery": r.get("estimated_delivery_date", ""),
-            "actual_delivery": r.get("delivered_at"),
-            "data_source": r.get("data_source", "mcp"),
-        }
-    except Exception as exc:
-        logger.warning("MCP unavailable for GET_SHIPMENT (%s) — using mock", exc)
-        await _think(0.2)
-        return {
-            "order_id": order_id,
-            "shipment_status": "delayed",
-            "carrier": "FastShip",
-            "tracking_number": "FS-8821934",
-            "estimated_delivery": "2025-11-10",
-            "actual_delivery": None,
-            "days_delayed": 5,
-            "last_scan_location": "Toronto Distribution Centre",
-            "data_source": "mock_mcp",
-        }
+    """Retrieve shipment tracking via the operational-data MCP server."""
+    order_id = cmd.payload.get("order_id", "")
+    r = await _lookup("get_shipment", order_id)
+    if "error" in r:
+        return _not_found(r, order_id=order_id)
+    return {
+        "found": True,
+        "order_id": r.get("order_id", order_id),
+        "shipment_status": r.get("shipment_status", "unknown"),
+        "carrier": r.get("carrier", "Unknown"),
+        "tracking_number": r.get("tracking_number", ""),
+        "days_delayed": int(r.get("days_delayed", 0)),
+        "last_scan_location": r.get("last_location", r.get("last_scan_location", "")),
+        "estimated_delivery": r.get("estimated_delivery_date", ""),
+        "actual_delivery": r.get("delivered_at"),
+        "data_source": r.get("data_source", "mcp"),
+    }
 
 
 @registry.register(TaskType.RETRIEVE_POLICY)
@@ -278,21 +224,10 @@ async def handle_retrieve_policy(cmd: AgentCommand) -> dict:
             None,
             lambda: retriever.retrieve(category, shipping_method=shipping_method, top_k=3),
         )
-        retrieval_method = "qdrant_semantic"
     except Exception as exc:
-        logger.warning("Qdrant unavailable (%s) — falling back to mock", exc)
-        sources = [
-            {
-                "policy_id": "express_delivery_policy",
-                "title": "Express Delivery Policy",
-                "passage": (
-                    "If express delivery is delayed by more than 3 business days, "
-                    "the shipping fee may be refunded upon customer request."
-                ),
-                "relevance_score": 0.94,
-            }
-        ]
-        retrieval_method = "mock_fallback"
+        # No canned policy text: retry, then fail the ticket visibly.
+        raise ConnectionError(f"policy retrieval failed: {exc}") from exc
+    retrieval_method = "qdrant_semantic"
 
     logger.info(
         "Policy retrieved category=%s shipping=%s sources=%d method=%s",
@@ -347,7 +282,7 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
             result.confidence,
         )
         return {
-            "recommended_action": result.recommended_action,
+            "recommended_action": ResolutionAction(result.recommended_action).value,
             "refund_amount": result.refund_amount,
             "currency": "CAD",
             "resolution_notes": result.resolution_notes,
@@ -370,7 +305,7 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
         refund_amount = float(cmd.payload.get("amount_charged", 0.0))
         confidence = 0.92
         notes = "Billing issue confirmed — reversal initiated."
-    elif category in ("damaged_product", "wrong_item"):
+    elif category == "wrong_item":
         action, refund_amount = "send_replacement", 0.0
         confidence = 0.88
         notes = "Replacement will be dispatched within 3–5 business days."
