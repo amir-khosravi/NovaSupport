@@ -294,6 +294,7 @@ class WorkerService:
                     )
                     inc_worker_retries(task_type=str(command.task_type))
                 return await self._registry.dispatch(command)
+        raise RuntimeError("unreachable: AsyncRetrying re-raises after the last attempt")
 
     # ── idempotency ───────────────────────────────────────────────────────────
 

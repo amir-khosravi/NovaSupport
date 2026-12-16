@@ -31,6 +31,7 @@ class OperationalDataClient:
     async def _call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict:
         from mcp import ClientSession
         from mcp.client.sse import sse_client
+        from mcp.types import TextContent
 
         async with sse_client(self._url) as (read, write):
             async with ClientSession(read, write) as session:
@@ -40,7 +41,10 @@ class OperationalDataClient:
                     raise RuntimeError(f"MCP tool {tool_name!r} returned error: {result.content}")
                 if not result.content:
                     raise RuntimeError(f"MCP tool {tool_name!r} returned empty content")
-                return json.loads(result.content[0].text)
+                first = result.content[0]
+                if not isinstance(first, TextContent):
+                    raise RuntimeError(f"MCP tool {tool_name!r} returned non-text content")
+                return json.loads(first.text)
 
     async def get_customer(self, customer_id: str) -> dict:
         return await self._call_tool("get_customer", {"customer_id": customer_id})

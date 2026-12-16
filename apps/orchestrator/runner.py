@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 from aiokafka import ConsumerRecord
+from langchain_core.runnables import RunnableConfig
 
 from apps.orchestrator.graph import WorkflowContext, workflow
 from apps.orchestrator.result_bus import ResultBus
@@ -50,7 +52,7 @@ class OrchestratorRunner:
         self._ticket_consumer: KafkaEventConsumer | None = None
         self._consumer_task: asyncio.Task | None = None
         self._workflow_tasks: set[asyncio.Task] = set()
-        self._redis = None
+        self._redis: Any = None
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
@@ -181,7 +183,7 @@ class OrchestratorRunner:
             redis=self._redis,
         )
 
-        config = {"configurable": {"ctx": ctx}}
+        config: RunnableConfig = {"configurable": {"ctx": ctx}}
 
         try:
             logger.info(
