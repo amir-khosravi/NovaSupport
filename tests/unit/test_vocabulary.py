@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import pytest
 
-from agents.resolver import ResolverResult
-from agents.triage import TriageResult
-from apps.worker.handlers import registry
-from evaluation.dataset import EVAL_DATASET
-from rag.retriever import CATEGORY_QUERIES
-from streaming.schemas import AgentCommand, ResolutionAction, TaskType, TicketCategory, new_id
+from novasupport.agents.resolver import ResolverResult
+from novasupport.agents.triage import TriageResult
+from novasupport.evaluation.dataset import EVAL_DATASET
+from novasupport.rag.retriever import CATEGORY_QUERIES
+from novasupport.streaming.schemas import (
+    AgentCommand,
+    ResolutionAction,
+    TaskType,
+    TicketCategory,
+    new_id,
+)
+from novasupport.worker.handlers import registry
 
 CATEGORIES = {c.value for c in TicketCategory}
 ACTIONS = {a.value for a in ResolutionAction}

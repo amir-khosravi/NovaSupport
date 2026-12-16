@@ -14,9 +14,9 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from apps.api.deps import get_producer, get_repo
-from apps.api.main import app
-from persistence.workflow_repository import WorkflowRecord
+from novasupport.api.deps import get_producer, get_repo
+from novasupport.api.main import app
+from novasupport.persistence.workflow_repository import WorkflowRecord
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ class TestSubmitTicket:
         mock_producer.send.assert_called_once()
         # First arg is topic, second is the event
         topic_arg = mock_producer.send.call_args[0][0]
-        from config.settings import settings
+        from novasupport.config.settings import settings
 
         assert topic_arg == settings.kafka.ticket_topic
 
@@ -253,7 +253,7 @@ class TestHealth:
         assert response.json()["status"] == "ok"
 
     async def test_returns_version(self, client):
-        from config.settings import settings
+        from novasupport.config.settings import settings
 
         response = await client.get("/health")
         assert response.json()["version"] == settings.app.version

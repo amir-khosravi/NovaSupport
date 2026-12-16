@@ -59,7 +59,7 @@ spec:
       containers:
         - name: mcp-server
           image: novasupport
-          command: ["python", "-m", "mcp_servers.operational_data.server"]
+          command: ["python", "-m", "novasupport.mcp_servers.operational_data.server"]
           ports:
             - name: mcp
               containerPort: 8001

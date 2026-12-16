@@ -68,7 +68,7 @@ spec:
       containers:
         - name: api
           image: novasupport
-          command: ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+          command: ["uvicorn", "novasupport.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
           ports:
             - name: http
               containerPort: 8000

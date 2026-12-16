@@ -26,28 +26,28 @@ Use `uv`. Never `pip install` into the project.
 
 | Path | What lives there |
 |---|---|
-| `apps/api/` | FastAPI intake, SSE stream, static UI |
-| `apps/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
-| `apps/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
-| `agents/` | Claude calls: triage, resolver, responder |
-| `streaming/` | Kafka event schemas, producer, consumer |
-| `rag/` | Chunker, embedder, Qdrant indexer and retriever |
-| `mcp_servers/` | MCP server and client for operational data |
-| `persistence/` | Workflow state repository (PostgreSQL) |
-| `config/settings.py` | All settings, read from environment |
+| `src/novasupport/api/` | FastAPI intake, SSE stream, static UI |
+| `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
+| `src/novasupport/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
+| `src/novasupport/agents/` | Claude calls: triage, resolver, responder |
+| `src/novasupport/streaming/` | Kafka event schemas, producer, consumer |
+| `src/novasupport/rag/` | Chunker, embedder, Qdrant indexer and retriever |
+| `src/novasupport/mcp_servers/` | MCP server and client for operational data |
+| `src/novasupport/persistence/` | Workflow state repository (PostgreSQL) |
+| `src/novasupport/config/settings.py` | All settings, read from environment |
 | `deploy/` | Kustomize manifests, Terraform for Azure |
 | `docs/adr/` | Architecture decision records |
 
 ## Architecture rules
 
-- Services communicate only through Kafka events defined in `streaming/schemas.py`. Changing
+- Services communicate only through Kafka events defined in `src/novasupport/streaming/schemas.py`. Changing
   an event means bumping `schema_version` and keeping consumers able to read the old shape.
 - Every ticket must end in exactly one terminal state (completed, escalated or failed), saved
   in PostgreSQL and announced on the SSE stream. A code path that can leave a ticket hanging is a bug.
 - No fake or mock data outside `tests/`. When a lookup fails or returns nothing, the ticket escalates.
 - The customer on a ticket must own the order on that ticket. Check it against the database.
 - Money is `Decimal` in new code, never `float`.
-- Read settings only through `config.settings.settings`; no `os.environ` reads elsewhere.
+- Read settings only through `novasupport.config.settings.settings`; no `os.environ` reads elsewhere.
 - Logs carry `workflow_id` and `ticket_id`. Never log emails, names, or message bodies.
 
 ## Direction (in progress, see the plan in the project)
@@ -58,7 +58,6 @@ New code should move toward these; do not add code that moves away from them.
   and the refund amount.
 - Workflow state is durable (LangGraph checkpointer in PostgreSQL), so any orchestrator replica
   can continue any ticket.
-- Source moves to a `src/novasupport/` package layout.
 
 ## Working conventions
 
