@@ -18,7 +18,7 @@ import asyncio
 import logging
 
 from apps.worker.registry import HandlerRegistry
-from streaming.schemas import AgentCommand, TaskType
+from streaming.schemas import AgentCommand, ResolutionAction, TaskType, TicketCategory
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ async def handle_triage(cmd: AgentCommand) -> dict:
             result.priority,
         )
         return {
-            "category": result.category,
+            "category": TicketCategory(result.category).value,
             "priority": result.priority,
             "requires_order_lookup": result.requires_order_lookup,
             "requires_policy_retrieval": result.requires_policy_retrieval,
@@ -282,7 +282,7 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
             result.confidence,
         )
         return {
-            "recommended_action": result.recommended_action,
+            "recommended_action": ResolutionAction(result.recommended_action).value,
             "refund_amount": result.refund_amount,
             "currency": "CAD",
             "resolution_notes": result.resolution_notes,
@@ -305,7 +305,7 @@ async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
         refund_amount = float(cmd.payload.get("amount_charged", 0.0))
         confidence = 0.92
         notes = "Billing issue confirmed — reversal initiated."
-    elif category in ("damaged_product", "wrong_item"):
+    elif category == "wrong_item":
         action, refund_amount = "send_replacement", 0.0
         confidence = 0.88
         notes = "Replacement will be dispatched within 3–5 business days."
