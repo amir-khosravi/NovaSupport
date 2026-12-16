@@ -14,10 +14,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from agents.resolver import ResolverResult
-from agents.triage import TriageResult
-from apps.worker.handlers import registry as default_registry
-from streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.agents.resolver import ResolverResult
+from novasupport.agents.triage import TriageResult
+from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.worker.handlers import registry as default_registry
 
 
 def _cmd(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
@@ -42,7 +42,7 @@ class TestTriageHandler:
             requires_policy_retrieval=True,
             language="en",
         )
-        with patch("agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
@@ -64,7 +64,7 @@ class TestTriageHandler:
             requires_policy_retrieval=False,
             language="en",
         )
-        with patch("agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
@@ -76,7 +76,7 @@ class TestTriageHandler:
         assert result["requires_order_lookup"] is False
 
     async def test_keyword_fallback_on_llm_error(self):
-        with patch("agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
@@ -95,7 +95,7 @@ class TestTriageHandler:
         assert result["requires_order_lookup"] is True
 
     async def test_keyword_fallback_refund_request(self):
-        with patch("agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = RuntimeError("API unavailable")
 
             result = await default_registry.dispatch(
@@ -105,7 +105,7 @@ class TestTriageHandler:
         assert result["category"] == "refund_request"
 
     async def test_keyword_fallback_general_inquiry(self):
-        with patch("agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = RuntimeError("API unavailable")
 
             result = await default_registry.dispatch(
@@ -127,7 +127,7 @@ class TestResolveHandler:
             resolution_notes="Express delay exceeds 3-day threshold per policy.",
             confidence=0.92,
         )
-        with patch("agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
@@ -156,7 +156,7 @@ class TestResolveHandler:
             resolution_notes="No automatic resolution available.",
             confidence=0.70,
         )
-        with patch("agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
 
             result = await default_registry.dispatch(
@@ -175,7 +175,7 @@ class TestResolveHandler:
         assert result["refund_amount"] == pytest.approx(0.0)
 
     async def test_rule_fallback_express_delay(self):
-        with patch("agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
@@ -195,7 +195,7 @@ class TestResolveHandler:
         assert result["refund_amount"] == pytest.approx(24.99)
 
     async def test_rule_fallback_on_time_no_refund(self):
-        with patch("agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = RuntimeError("API unavailable")
 
             result = await default_registry.dispatch(
@@ -224,7 +224,9 @@ class TestGenerateResponseHandler:
             "Your $24.99 CAD shipping refund has been initiated — "
             "please allow 5 business days for processing."
         )
-        with patch("agents.responder.generate_response", new_callable=AsyncMock) as mock_fn:
+        with patch(
+            "novasupport.agents.responder.generate_response", new_callable=AsyncMock
+        ) as mock_fn:
             mock_fn.return_value = llm_text
 
             result = await default_registry.dispatch(
@@ -248,7 +250,9 @@ class TestGenerateResponseHandler:
         assert result["recommended_action"] == "refund_shipping_fee"
 
     async def test_template_fallback_on_llm_error(self):
-        with patch("agents.responder.generate_response", new_callable=AsyncMock) as mock_fn:
+        with patch(
+            "novasupport.agents.responder.generate_response", new_callable=AsyncMock
+        ) as mock_fn:
             mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
 
             result = await default_registry.dispatch(
@@ -270,7 +274,9 @@ class TestGenerateResponseHandler:
         assert "ORD-0001" in result["response_text"]
 
     async def test_template_fallback_follow_up(self):
-        with patch("agents.responder.generate_response", new_callable=AsyncMock) as mock_fn:
+        with patch(
+            "novasupport.agents.responder.generate_response", new_callable=AsyncMock
+        ) as mock_fn:
             mock_fn.side_effect = RuntimeError("API down")
 
             result = await default_registry.dispatch(

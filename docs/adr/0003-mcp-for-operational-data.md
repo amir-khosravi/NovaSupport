@@ -11,7 +11,7 @@ in front of it.
 
 ## Decision
 
-A FastMCP server (`mcp_servers/operational_data`) exposes four read-only tools backed by
+A FastMCP server (`src/novasupport/mcp_servers/operational_data`) exposes four read-only tools backed by
 PostgreSQL. Workers call these tools through an MCP client.
 
 ## Alternatives considered

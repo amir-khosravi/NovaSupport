@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from streaming.schemas import (
+from novasupport.streaming.schemas import (
     AgentCommand,
     AgentResult,
     PolicySource,

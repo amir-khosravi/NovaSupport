@@ -12,9 +12,9 @@ import asyncio
 import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
-from config.settings import settings
-from streaming.producer import KafkaEventProducer
-from streaming.schemas import (
+from novasupport.config.settings import settings
+from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.streaming.schemas import (
     AgentCommand,
     AgentResult,
     TaskStatus,

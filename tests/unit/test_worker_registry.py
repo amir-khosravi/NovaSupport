@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from apps.worker.handlers import registry as default_registry
-from apps.worker.registry import HandlerRegistry
-from streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
+from novasupport.worker.handlers import registry as default_registry
+from novasupport.worker.registry import HandlerRegistry
 
 
 def _make_command(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
@@ -126,7 +126,7 @@ class TestGetOrderHandler:
             "total_amount": 100.0,
             "items": [{"product_name": "Lamp"}],
         }
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             MockCls.return_value.get_order = AsyncMock(return_value=mcp_order)
             result = await default_registry.dispatch(cmd)
         assert result["found"] is True
@@ -143,7 +143,7 @@ class TestGetShipmentHandler:
             {"order_id": "ORD-0001"},
         )
         mcp_shipment = {"order_id": "ORD-0001", "shipment_status": "delayed", "days_delayed": 5}
-        with patch("mcp_servers.client.OperationalDataClient") as MockCls:
+        with patch("novasupport.mcp_servers.client.OperationalDataClient") as MockCls:
             MockCls.return_value.get_shipment = AsyncMock(return_value=mcp_shipment)
             result = await default_registry.dispatch(cmd)
         assert result["shipment_status"] == "delayed"
@@ -159,7 +159,9 @@ class TestRetrievePolicyHandler:
             TaskType.RETRIEVE_POLICY,
             {"category": "delivery_delay", "shipping_method": "express"},
         )
-        with patch("rag.retriever.PolicyRetriever.retrieve", side_effect=OSError("refused")):
+        with patch(
+            "novasupport.rag.retriever.PolicyRetriever.retrieve", side_effect=OSError("refused")
+        ):
             with pytest.raises(ConnectionError):
                 await default_registry.dispatch(cmd)
 
@@ -174,7 +176,7 @@ class TestRetrievePolicyHandler:
             "passage": "Refund the express fee after 3 days.",
             "relevance_score": 0.9,
         }
-        with patch("rag.retriever.PolicyRetriever.retrieve", return_value=[hit]):
+        with patch("novasupport.rag.retriever.PolicyRetriever.retrieve", return_value=[hit]):
             result = await default_registry.dispatch(cmd)
         assert len(result["sources"]) >= 1
         assert "retrieval_method" in result

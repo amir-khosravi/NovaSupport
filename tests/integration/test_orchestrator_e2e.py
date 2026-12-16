@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import asyncio
 
-from apps.orchestrator.graph import WorkflowContext, build_graph
-from apps.orchestrator.result_bus import ResultBus
-from apps.worker.handlers import registry
-from apps.worker.service import WorkerService
-from config.settings import settings
-from streaming.producer import KafkaEventProducer
-from streaming.schemas import TicketCreatedEvent, new_id
+from novasupport.config.settings import settings
+from novasupport.orchestrator.graph import WorkflowContext, build_graph
+from novasupport.orchestrator.result_bus import ResultBus
+from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.streaming.schemas import TicketCreatedEvent, new_id
+from novasupport.worker.handlers import registry
+from novasupport.worker.service import WorkerService
 
 BOOTSTRAP = settings.kafka.bootstrap_servers
 

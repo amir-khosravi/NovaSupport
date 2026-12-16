@@ -1,6 +1,6 @@
 """Tests for application settings loading."""
 
-from config.settings import Settings
+from novasupport.config.settings import Settings
 
 
 def test_settings_load_with_defaults():
@@ -41,6 +41,6 @@ def test_settings_override_via_env(monkeypatch):
 
 def test_singleton_import():
     """The shared settings instance must be importable."""
-    from config.settings import settings
+    from novasupport.config.settings import settings
 
     assert settings.app.name == "novasupport"
