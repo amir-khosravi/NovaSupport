@@ -21,6 +21,7 @@ from ulid import ULID
 # Helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 def new_id() -> str:
     """Generate a time-sortable unique ID (ULID)."""
     return str(ULID())
@@ -34,66 +35,68 @@ def utcnow() -> datetime:
 # Enums
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class EventType(str, Enum):
-    TICKET_CREATED   = "ticket.created"
-    AGENT_COMMAND    = "agent.command"
-    AGENT_RESULT     = "agent.result"
+    TICKET_CREATED = "ticket.created"
+    AGENT_COMMAND = "agent.command"
+    AGENT_RESULT = "agent.result"
     TICKET_COMPLETED = "ticket.completed"
     TICKET_ESCALATED = "ticket.escalated"
 
 
 class TaskType(str, Enum):
-    TRIAGE_TICKET     = "triage_ticket"
-    GET_CUSTOMER      = "get_customer"
-    GET_ORDER         = "get_order"
-    GET_PAYMENT       = "get_payment"
-    GET_SHIPMENT      = "get_shipment"
-    RETRIEVE_POLICY   = "retrieve_policy"
-    RESOLVE_TICKET    = "resolve_ticket"
+    TRIAGE_TICKET = "triage_ticket"
+    GET_CUSTOMER = "get_customer"
+    GET_ORDER = "get_order"
+    GET_PAYMENT = "get_payment"
+    GET_SHIPMENT = "get_shipment"
+    RETRIEVE_POLICY = "retrieve_policy"
+    RESOLVE_TICKET = "resolve_ticket"
     GENERATE_RESPONSE = "generate_response"
-    QUALITY_CHECK     = "quality_check"
+    QUALITY_CHECK = "quality_check"
 
 
 class TaskStatus(str, Enum):
-    PENDING   = "pending"
-    RUNNING   = "running"
+    PENDING = "pending"
+    RUNNING = "running"
     COMPLETED = "completed"
-    FAILED    = "failed"
-    RETRYING  = "retrying"
+    FAILED = "failed"
+    RETRYING = "retrying"
 
 
 class TicketCategory(str, Enum):
-    DELIVERY_DELAY   = "delivery_delay"
-    CANCEL_ORDER     = "cancel_order"
-    REQUEST_REFUND   = "request_refund"
-    PAYMENT_PROBLEM  = "payment_problem"
+    DELIVERY_DELAY = "delivery_delay"
+    CANCEL_ORDER = "cancel_order"
+    REQUEST_REFUND = "request_refund"
+    PAYMENT_PROBLEM = "payment_problem"
     DUPLICATE_CHARGE = "duplicate_charge"
-    DAMAGED_PRODUCT  = "damaged_product"
-    WRONG_PRODUCT    = "wrong_product"
-    ACCOUNT_ISSUE    = "account_issue"
+    DAMAGED_PRODUCT = "damaged_product"
+    WRONG_PRODUCT = "wrong_product"
+    ACCOUNT_ISSUE = "account_issue"
     PRODUCT_QUESTION = "product_question"
-    UNKNOWN          = "unknown"
+    UNKNOWN = "unknown"
 
 
 class Priority(str, Enum):
-    LOW      = "low"
-    MEDIUM   = "medium"
-    HIGH     = "high"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
     CRITICAL = "critical"
 
 
 class WorkflowStatus(str, Enum):
-    STARTED    = "started"
-    RUNNING    = "running"
-    WAITING    = "waiting"
-    COMPLETED  = "completed"
-    ESCALATED  = "escalated"
-    FAILED     = "failed"
+    STARTED = "started"
+    RUNNING = "running"
+    WAITING = "waiting"
+    COMPLETED = "completed"
+    ESCALATED = "escalated"
+    FAILED = "failed"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Base event — every Kafka message inherits this
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class BaseEvent(BaseModel):
     """Fields that every event in the system must carry."""
@@ -119,6 +122,7 @@ class BaseEvent(BaseModel):
 # Topic: ticket.created
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TicketCreatedEvent(BaseEvent):
     """
     Published by the FastAPI layer when a customer submits a support ticket.
@@ -139,6 +143,7 @@ class TicketCreatedEvent(BaseEvent):
 # ──────────────────────────────────────────────────────────────────────────────
 # Topic: agent.commands
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class AgentCommand(BaseEvent):
     """
@@ -174,6 +179,7 @@ class AgentCommand(BaseEvent):
 # ──────────────────────────────────────────────────────────────────────────────
 # Topic: agent.results
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class AgentResult(BaseEvent):
     """
@@ -214,8 +220,10 @@ class AgentResult(BaseEvent):
 # Topic: ticket.completed
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class PolicySource(BaseModel):
     """A single RAG retrieval result included as evidence in the final response."""
+
     content: str
     source: str
     section: str
@@ -243,6 +251,7 @@ class TicketCompletedEvent(BaseEvent):
 # Topic: ticket.escalated
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TicketEscalatedEvent(BaseEvent):
     """
     Published when the workflow cannot be resolved automatically and a human
@@ -263,6 +272,7 @@ class TicketEscalatedEvent(BaseEvent):
 # ──────────────────────────────────────────────────────────────────────────────
 # Serialization helpers
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 def serialize(event: BaseEvent) -> bytes:
     """Serialize an event to UTF-8 JSON bytes for Kafka producer."""

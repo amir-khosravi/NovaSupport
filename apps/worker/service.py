@@ -112,8 +112,11 @@ class WorkerService:
         # Optional Redis for idempotency — silently disabled if unavailable
         try:
             import redis.asyncio as aioredis
+
             self._redis = await aioredis.from_url(
-                settings.redis.url, socket_connect_timeout=2, socket_timeout=2,
+                settings.redis.url,
+                socket_connect_timeout=2,
+                socket_timeout=2,
             )
             await self._redis.ping()
             logger.info("[%s] Redis connected — idempotency enabled", self.worker_id)
@@ -125,7 +128,9 @@ class WorkerService:
 
         logger.info(
             "[%s] Worker started  group=%s  topic=%s",
-            self.worker_id, self._group_id, settings.kafka.command_topic,
+            self.worker_id,
+            self._group_id,
+            settings.kafka.command_topic,
         )
 
     async def stop(self) -> None:
@@ -165,20 +170,28 @@ class WorkerService:
         except Exception as exc:
             logger.error(
                 "[%s] Cannot deserialize  partition=%d  offset=%d: %s",
-                self.worker_id, record.partition, record.offset, exc,
+                self.worker_id,
+                record.partition,
+                record.offset,
+                exc,
             )
             return  # poison pill — commit offset to avoid infinite loop
 
         logger.info(
             "[%s] Received  task_type=%-25s  task_id=%s  wf=%s  attempt=%d",
-            self.worker_id, command.task_type, command.task_id,
-            command.workflow_id, command.attempt,
+            self.worker_id,
+            command.task_type,
+            command.task_id,
+            command.workflow_id,
+            command.attempt,
         )
 
         # 2. Idempotency check ────────────────────────────────────────────────
         if await self._is_duplicate(command.task_id):
             logger.info(
-                "[%s] Duplicate skip  task_id=%s", self.worker_id, command.task_id,
+                "[%s] Duplicate skip  task_id=%s",
+                self.worker_id,
+                command.task_id,
             )
             return  # commit offset — already processed
 
@@ -188,7 +201,10 @@ class WorkerService:
             elapsed = time.monotonic() - t0
             logger.info(
                 "[%s] Completed task_type=%-25s  task_id=%s  elapsed=%.3fs",
-                self.worker_id, command.task_type, command.task_id, elapsed,
+                self.worker_id,
+                command.task_type,
+                command.task_id,
+                elapsed,
             )
 
         except _RETRYABLE as exc:
@@ -196,7 +212,11 @@ class WorkerService:
             elapsed = time.monotonic() - t0
             logger.error(
                 "[%s] DLQ      task_type=%-25s  task_id=%s  elapsed=%.3fs  error=%s",
-                self.worker_id, command.task_type, command.task_id, elapsed, exc,
+                self.worker_id,
+                command.task_type,
+                command.task_id,
+                elapsed,
+                exc,
             )
             inc_dlq(task_type=str(command.task_type))
             await self._send_to_dlq(command, str(exc))
@@ -207,7 +227,11 @@ class WorkerService:
             elapsed = time.monotonic() - t0
             logger.exception(
                 "[%s] Failed   task_type=%-25s  task_id=%s  elapsed=%.3fs  error=%s",
-                self.worker_id, command.task_type, command.task_id, elapsed, exc,
+                self.worker_id,
+                command.task_type,
+                command.task_id,
+                elapsed,
+                exc,
             )
             failed = AgentResult(
                 workflow_id=command.workflow_id,
@@ -262,8 +286,11 @@ class WorkerService:
                 if n > 1:
                     logger.warning(
                         "[%s] Retry %d/%d  task_type=%s  task_id=%s",
-                        self.worker_id, n, max_retries,
-                        command.task_type, command.task_id,
+                        self.worker_id,
+                        n,
+                        max_retries,
+                        command.task_type,
+                        command.task_id,
                     )
                     inc_worker_retries(task_type=str(command.task_type))
                 return await self._registry.dispatch(command)
@@ -283,30 +310,32 @@ class WorkerService:
         if self._redis is None:
             return
         try:
-            await self._redis.set(
-                f"novasupport:dedup:{task_id}", "1", ex=_IDEMPOTENCY_TTL
-            )
+            await self._redis.set(f"novasupport:dedup:{task_id}", "1", ex=_IDEMPOTENCY_TTL)
         except Exception as exc:
             logger.warning("[%s] Redis set() failed: %s", self.worker_id, exc)
 
     # ── DLQ ───────────────────────────────────────────────────────────────────
 
     async def _send_to_dlq(self, command: AgentCommand, error: str) -> None:
-        payload = json.dumps({
-            "task_id": command.task_id,
-            "task_type": command.task_type,
-            "workflow_id": command.workflow_id,
-            "ticket_id": command.ticket_id,
-            "payload": command.payload,
-            "error": error,
-            "worker_id": self.worker_id,
-            "failed_at": datetime.now(UTC).isoformat(),
-            "attempts": settings.worker.max_retries,
-        }).encode()
+        payload = json.dumps(
+            {
+                "task_id": command.task_id,
+                "task_type": command.task_type,
+                "workflow_id": command.workflow_id,
+                "ticket_id": command.ticket_id,
+                "payload": command.payload,
+                "error": error,
+                "worker_id": self.worker_id,
+                "failed_at": datetime.now(UTC).isoformat(),
+                "attempts": settings.worker.max_retries,
+            }
+        ).encode()
         try:
             if self._producer:
                 await self._producer.send_raw(
-                    settings.kafka.dlq_topic, payload, key=command.workflow_id,
+                    settings.kafka.dlq_topic,
+                    payload,
+                    key=command.workflow_id,
                 )
         except Exception as exc:
             logger.error("[%s] Could not publish to DLQ: %s", self.worker_id, exc)
@@ -320,5 +349,7 @@ class WorkerService:
         await self._producer.send(settings.kafka.result_topic, result, key=workflow_id)
         logger.debug(
             "[%s] Published  task_id=%s  status=%s",
-            self.worker_id, result.task_id, result.status,
+            self.worker_id,
+            result.task_id,
+            result.status,
         )

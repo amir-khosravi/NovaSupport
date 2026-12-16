@@ -35,7 +35,9 @@ logger = logging.getLogger(__name__)
 
 async def run_worker(worker_id: str) -> None:
     async with WorkerService(worker_id=worker_id, registry=registry) as worker:
-        logger.info("[%s] Running — waiting for commands on %s", worker_id, settings.kafka.command_topic)
+        logger.info(
+            "[%s] Running — waiting for commands on %s", worker_id, settings.kafka.command_topic
+        )
         await worker.run()
 
 
@@ -45,7 +47,8 @@ async def run_pool(count: int, base_id: str) -> None:
 
     logger.info(
         "Starting worker pool: %d workers in group=%s",
-        count, settings.kafka.consumer_group,
+        count,
+        settings.kafka.consumer_group,
     )
 
     tasks = [asyncio.create_task(run_worker(wid)) for wid in worker_ids]
@@ -76,12 +79,16 @@ async def run_pool(count: int, base_id: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="NovaSupport Worker")
     parser.add_argument("--id", default="worker-1", help="Worker ID label (shown in logs)")
-    parser.add_argument("--count", type=int, default=1, help="Number of concurrent workers (demo mode)")
+    parser.add_argument(
+        "--count", type=int, default=1, help="Number of concurrent workers (demo mode)"
+    )
     args = parser.parse_args()
 
     logger.info(
         "NovaSupport Worker starting  id=%s  count=%d  topic=%s",
-        args.id, args.count, settings.kafka.command_topic,
+        args.id,
+        args.count,
+        settings.kafka.command_topic,
     )
     logger.info("Registered task handlers: %s", registry.registered_types)
 

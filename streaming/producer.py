@@ -95,6 +95,7 @@ class KafkaEventProducer:
 
 # ── convenience function for one-shot sends ───────────────────────────────────
 
+
 async def publish_event(topic: str, event: BaseEvent, key: str | None = None) -> None:
     """Send a single event without keeping the producer alive."""
     async with KafkaEventProducer() as producer:

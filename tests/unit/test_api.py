@@ -20,6 +20,7 @@ from persistence.workflow_repository import WorkflowRecord
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def mock_producer() -> AsyncMock:
     p = AsyncMock()
@@ -58,50 +59,66 @@ async def client(mock_producer, mock_repo):
 
 # ── POST /api/v1/tickets ──────────────────────────────────────────────────────
 
-class TestSubmitTicket:
 
+class TestSubmitTicket:
     async def test_returns_202_accepted(self, client, mock_producer):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "My express order is 5 days late.",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "My express order is 5 days late.",
+            },
+        )
         assert response.status_code == 202
 
     async def test_response_contains_workflow_and_ticket_ids(self, client, mock_producer):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "My express order is 5 days late.",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "My express order is 5 days late.",
+            },
+        )
         body = response.json()
         assert "workflow_id" in body
         assert "ticket_id" in body
         assert body["status"] == "accepted"
 
     async def test_ticket_id_has_tkt_prefix(self, client, mock_producer):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "Wrong item delivered.",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "Wrong item delivered.",
+            },
+        )
         assert response.json()["ticket_id"].startswith("TKT-")
 
     async def test_publishes_event_to_kafka(self, client, mock_producer):
-        await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-002",
-            "order_id": "ORD-0001",
-            "message": "I was charged twice.",
-        })
+        await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-002",
+                "order_id": "ORD-0001",
+                "message": "I was charged twice.",
+            },
+        )
         mock_producer.send.assert_called_once()
         # First arg is topic, second is the event
         topic_arg = mock_producer.send.call_args[0][0]
         from config.settings import settings
+
         assert topic_arg == settings.kafka.ticket_topic
 
     async def test_published_event_contains_customer_and_message(self, client, mock_producer):
-        await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-003",
-            "message": "Package never arrived.",
-            "language": "fr",
-        })
+        await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-003",
+                "message": "Package never arrived.",
+                "language": "fr",
+            },
+        )
         event_arg = mock_producer.send.call_args[0][1]
         assert event_arg.customer_id == "CUST-003"
         assert event_arg.message == "Package never arrived."
@@ -109,76 +126,92 @@ class TestSubmitTicket:
 
     async def test_returns_503_when_kafka_unavailable(self, client, mock_producer):
         mock_producer.send.side_effect = ConnectionError("Kafka down")
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "Help needed.",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "Help needed.",
+            },
+        )
         assert response.status_code == 503
 
     async def test_rejects_empty_message(self, client):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "",
+            },
+        )
         assert response.status_code == 422
 
     async def test_rejects_empty_customer_id(self, client):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "",
-            "message": "Help please.",
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "",
+                "message": "Help please.",
+            },
+        )
         assert response.status_code == 422
 
     async def test_order_id_is_optional(self, client, mock_producer):
-        response = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001",
-            "message": "General question about returns.",
-            # no order_id
-        })
+        response = await client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "CUST-001",
+                "message": "General question about returns.",
+                # no order_id
+            },
+        )
         assert response.status_code == 202
         event_arg = mock_producer.send.call_args[0][1]
         assert event_arg.order_id is None
 
     async def test_two_tickets_get_different_ids(self, client, mock_producer):
-        r1 = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001", "message": "Issue 1"
-        })
-        r2 = await client.post("/api/v1/tickets", json={
-            "customer_id": "CUST-001", "message": "Issue 2"
-        })
+        r1 = await client.post(
+            "/api/v1/tickets", json={"customer_id": "CUST-001", "message": "Issue 1"}
+        )
+        r2 = await client.post(
+            "/api/v1/tickets", json={"customer_id": "CUST-001", "message": "Issue 2"}
+        )
         assert r1.json()["ticket_id"] != r2.json()["ticket_id"]
         assert r1.json()["workflow_id"] != r2.json()["workflow_id"]
 
 
 # ── GET /api/v1/tickets/{id}/status ──────────────────────────────────────────
 
-class TestGetTicketStatus:
 
+class TestGetTicketStatus:
     async def test_returns_404_when_not_found(self, client, mock_repo):
         mock_repo.get_by_ticket_id = AsyncMock(return_value=None)
         response = await client.get("/api/v1/tickets/TKT-MISSING/status")
         assert response.status_code == 404
 
     async def test_returns_200_with_running_status(self, client, mock_repo):
-        mock_repo.get_by_ticket_id = AsyncMock(return_value=WorkflowRecord(
-            workflow_id="WF-001",
-            ticket_id="TKT-001",
-            status="running",
-        ))
+        mock_repo.get_by_ticket_id = AsyncMock(
+            return_value=WorkflowRecord(
+                workflow_id="WF-001",
+                ticket_id="TKT-001",
+                status="running",
+            )
+        )
         response = await client.get("/api/v1/tickets/TKT-001/status")
         assert response.status_code == 200
         assert response.json()["status"] == "running"
 
     async def test_returns_completed_workflow_fields(self, client, mock_repo):
-        mock_repo.get_by_ticket_id = AsyncMock(return_value=WorkflowRecord(
-            workflow_id="WF-002",
-            ticket_id="TKT-002",
-            status="completed",
-            category="delivery_delay",
-            recommended_action="refund_shipping_fee",
-            refund_amount=24.99,
-            final_response="Your refund has been processed.",
-        ))
+        mock_repo.get_by_ticket_id = AsyncMock(
+            return_value=WorkflowRecord(
+                workflow_id="WF-002",
+                ticket_id="TKT-002",
+                status="completed",
+                category="delivery_delay",
+                recommended_action="refund_shipping_fee",
+                refund_amount=24.99,
+                final_response="Your refund has been processed.",
+            )
+        )
         response = await client.get("/api/v1/tickets/TKT-002/status")
         body = response.json()
         assert body["status"] == "completed"
@@ -188,12 +221,14 @@ class TestGetTicketStatus:
         assert "refund" in body["final_response"].lower()
 
     async def test_returns_escalated_workflow_with_reason(self, client, mock_repo):
-        mock_repo.get_by_ticket_id = AsyncMock(return_value=WorkflowRecord(
-            workflow_id="WF-003",
-            ticket_id="TKT-003",
-            status="escalated",
-            escalation_reason="Quality check failed: confidence=0.40",
-        ))
+        mock_repo.get_by_ticket_id = AsyncMock(
+            return_value=WorkflowRecord(
+                workflow_id="WF-003",
+                ticket_id="TKT-003",
+                status="escalated",
+                escalation_reason="Quality check failed: confidence=0.40",
+            )
+        )
         response = await client.get("/api/v1/tickets/TKT-003/status")
         body = response.json()
         assert body["status"] == "escalated"
@@ -207,8 +242,8 @@ class TestGetTicketStatus:
 
 # ── GET /health ───────────────────────────────────────────────────────────────
 
-class TestHealth:
 
+class TestHealth:
     async def test_returns_200(self, client):
         response = await client.get("/health")
         assert response.status_code == 200
@@ -219,6 +254,7 @@ class TestHealth:
 
     async def test_returns_version(self, client):
         from config.settings import settings
+
         response = await client.get("/health")
         assert response.json()["version"] == settings.app.version
 

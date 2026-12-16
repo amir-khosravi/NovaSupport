@@ -99,7 +99,7 @@ def download_ecommerce_qa() -> pd.DataFrame:
 def print_summary(name: str, df: pd.DataFrame) -> None:
     if df.empty:
         return
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"Dataset: {name}")
     print(f"  Rows   : {len(df)}")
     print(f"  Columns: {list(df.columns)}")
@@ -115,7 +115,7 @@ def print_summary(name: str, df: pd.DataFrame) -> None:
         for cat, count in df["category"].value_counts().items():
             print(f"    {cat:<30} {count}")
 
-    print(f"{'='*50}")
+    print(f"{'=' * 50}")
 
 
 def save_manifest() -> None:

@@ -27,7 +27,10 @@ from streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, n
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-def _make_command(task_type: TaskType = TaskType.TRIAGE_TICKET, payload: dict | None = None) -> AgentCommand:
+
+def _make_command(
+    task_type: TaskType = TaskType.TRIAGE_TICKET, payload: dict | None = None
+) -> AgentCommand:
     return AgentCommand(
         workflow_id=new_id(),
         ticket_id="TKT-RETRY-001",
@@ -65,8 +68,8 @@ async def _make_service(registry: HandlerRegistry | None = None) -> WorkerServic
 
 # ── 1. Retry on transient error then succeeds ─────────────────────────────────
 
-class TestRetryOnTransientError:
 
+class TestRetryOnTransientError:
     async def test_retries_connection_error_then_succeeds(self):
         """
         Handler raises ConnectionError twice, succeeds on third attempt.
@@ -133,8 +136,8 @@ class TestRetryOnTransientError:
 
 # ── 2. DLQ after all retries exhausted ───────────────────────────────────────
 
-class TestDeadLetterQueue:
 
+class TestDeadLetterQueue:
     async def test_dlq_published_after_max_retries(self):
         """After all retries fail, command is sent to DLQ and offset committed."""
         registry = HandlerRegistry()
@@ -186,13 +189,15 @@ class TestDeadLetterQueue:
         await svc._handle_record(_make_record(command))
 
         dlq_call = svc._producer.send_raw.call_args
-        assert dlq_call[1].get("key") == command.workflow_id or dlq_call[0][2] == command.workflow_id
+        assert (
+            dlq_call[1].get("key") == command.workflow_id or dlq_call[0][2] == command.workflow_id
+        )
 
 
 # ── 3. Non-retryable errors ───────────────────────────────────────────────────
 
-class TestNonRetryableErrors:
 
+class TestNonRetryableErrors:
     async def test_value_error_not_retried(self):
         """ValueError is not in _RETRYABLE — handler must be called exactly once."""
         registry = HandlerRegistry()
@@ -244,8 +249,8 @@ class TestNonRetryableErrors:
 
 # ── 4. Idempotency — duplicate skip ──────────────────────────────────────────
 
-class TestIdempotencyDuplicateSkip:
 
+class TestIdempotencyDuplicateSkip:
     async def test_duplicate_task_id_not_dispatched(self):
         """When Redis says task_id is already processed, handler is never called."""
         registry = HandlerRegistry()
@@ -281,8 +286,8 @@ class TestIdempotencyDuplicateSkip:
 
 # ── 5. Idempotency — mark processed ──────────────────────────────────────────
 
-class TestIdempotencyMarkProcessed:
 
+class TestIdempotencyMarkProcessed:
     async def test_task_id_written_to_redis_after_success(self):
         """After a successful dispatch, task_id is written to Redis with 24h TTL."""
         registry = HandlerRegistry()
@@ -323,8 +328,8 @@ class TestIdempotencyMarkProcessed:
 
 # ── 6. Redis unavailable — graceful degradation ───────────────────────────────
 
-class TestIdempotencyRedisUnavailable:
 
+class TestIdempotencyRedisUnavailable:
     async def test_processing_continues_without_redis(self):
         """When Redis is None (unavailable), tasks still execute normally."""
         registry = HandlerRegistry()

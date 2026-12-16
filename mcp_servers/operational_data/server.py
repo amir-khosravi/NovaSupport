@@ -27,6 +27,7 @@ _pool: asyncpg.Pool | None = None
 
 def _asyncpg_dsn() -> str:
     from config.settings import settings
+
     return settings.postgres.url.replace("postgresql+asyncpg://", "postgresql://")
 
 
@@ -50,6 +51,7 @@ def _row(record: asyncpg.Record | None) -> dict | None:
 
 
 # ── Importable tool implementations (used directly by integration tests) ──────
+
 
 async def query_customer(pool: asyncpg.Pool, customer_id: str) -> dict:
     record = await pool.fetchrow(

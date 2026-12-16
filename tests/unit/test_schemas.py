@@ -25,6 +25,7 @@ from streaming.schemas import (
 # TicketCreatedEvent
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestTicketCreatedEvent:
     def test_defaults_are_populated(self):
         evt = TicketCreatedEvent(
@@ -70,6 +71,7 @@ class TestTicketCreatedEvent:
 # ──────────────────────────────────────────────────────────────────────────────
 # AgentCommand
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class TestAgentCommand:
     def test_basic_command(self):
@@ -120,6 +122,7 @@ class TestAgentCommand:
 # AgentResult
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestAgentResult:
     def test_successful_result(self):
         result = AgentResult(
@@ -154,6 +157,7 @@ class TestAgentResult:
 # TicketCompletedEvent
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestTicketCompletedEvent:
     def test_with_policy_sources(self):
         source = PolicySource(
@@ -178,6 +182,7 @@ class TestTicketCompletedEvent:
 # ──────────────────────────────────────────────────────────────────────────────
 # Serialization round-trip
 # ──────────────────────────────────────────────────────────────────────────────
+
 
 class TestSerialization:
     def test_ticket_created_roundtrip(self):
@@ -265,12 +270,19 @@ class TestSerialization:
 # Enums coverage
 # ──────────────────────────────────────────────────────────────────────────────
 
+
 class TestEnums:
     def test_all_task_types_exist(self):
         expected = {
-            "triage_ticket", "get_customer", "get_order", "get_payment",
-            "get_shipment", "retrieve_policy", "resolve_ticket",
-            "generate_response", "quality_check",
+            "triage_ticket",
+            "get_customer",
+            "get_order",
+            "get_payment",
+            "get_shipment",
+            "retrieve_policy",
+            "resolve_ticket",
+            "generate_response",
+            "quality_check",
         }
         actual = {t.value for t in TaskType}
         assert expected == actual

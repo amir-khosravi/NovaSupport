@@ -39,6 +39,7 @@ class HandlerRegistry:
 
     def register(self, task_type: TaskType) -> Callable[[HandlerFn], HandlerFn]:
         """Decorator: register a handler for a given TaskType."""
+
         def decorator(fn: HandlerFn) -> HandlerFn:
             key = task_type.value
             if key in self._handlers:
@@ -46,6 +47,7 @@ class HandlerRegistry:
             self._handlers[key] = fn
             logger.debug("Registered handler for %s → %s", key, fn.__name__)
             return fn
+
         return decorator
 
     async def dispatch(self, command: AgentCommand) -> dict:
@@ -59,12 +61,9 @@ class HandlerRegistry:
         handler = self._handlers.get(key)
         if handler is None:
             raise KeyError(
-                f"No handler registered for task_type={key!r}. "
-                f"Registered: {list(self._handlers)}"
+                f"No handler registered for task_type={key!r}. Registered: {list(self._handlers)}"
             )
-        logger.debug(
-            "Dispatching task_type=%s task_id=%s", key, command.task_id
-        )
+        logger.debug("Dispatching task_type=%s task_id=%s", key, command.task_id)
         return await handler(command)
 
     @property

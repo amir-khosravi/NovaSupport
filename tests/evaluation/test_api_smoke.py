@@ -23,13 +23,14 @@ import pytest
 # ── Config ────────────────────────────────────────────────────────────────────
 
 API_BASE = "http://localhost:8000"
-POLL_INTERVAL = 2.0      # seconds between status polls
-SMOKE_TIMEOUT = 120.0    # max seconds to wait for ticket to complete
+POLL_INTERVAL = 2.0  # seconds between status polls
+SMOKE_TIMEOUT = 120.0  # max seconds to wait for ticket to complete
 
 pytestmark = pytest.mark.smoke
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 async def _poll_status(
     client: httpx.AsyncClient,
@@ -54,6 +55,7 @@ async def _poll_status(
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
+
 @pytest.fixture(scope="module")
 async def http_client():
     async with httpx.AsyncClient(base_url=API_BASE, timeout=30.0) as client:
@@ -62,8 +64,8 @@ async def http_client():
 
 # ── Smoke tests ───────────────────────────────────────────────────────────────
 
-class TestApiHealth:
 
+class TestApiHealth:
     async def test_liveness_probe(self, http_client: httpx.AsyncClient):
         resp = await http_client.get("/health")
         assert resp.status_code == 200
@@ -84,12 +86,14 @@ class TestApiHealth:
 
 
 class TestTicketSubmission:
-
     async def test_submit_ticket_returns_202(self, http_client: httpx.AsyncClient):
-        resp = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "SMOKE-001",
-            "message": "I have a question about my delivery.",
-        })
+        resp = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "SMOKE-001",
+                "message": "I have a question about my delivery.",
+            },
+        )
         assert resp.status_code == 202
         data = resp.json()
         assert "workflow_id" in data
@@ -97,32 +101,44 @@ class TestTicketSubmission:
         assert data["status"] == "accepted"
 
     async def test_empty_message_rejected(self, http_client: httpx.AsyncClient):
-        resp = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "SMOKE-001",
-            "message": "",
-        })
+        resp = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "SMOKE-001",
+                "message": "",
+            },
+        )
         assert resp.status_code == 422
 
     async def test_empty_customer_id_rejected(self, http_client: httpx.AsyncClient):
-        resp = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "",
-            "message": "Hello",
-        })
+        resp = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "",
+                "message": "Hello",
+            },
+        )
         assert resp.status_code == 422
 
     async def test_message_too_long_rejected(self, http_client: httpx.AsyncClient):
-        resp = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "SMOKE-001",
-            "message": "x" * 2001,
-        })
+        resp = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "SMOKE-001",
+                "message": "x" * 2001,
+            },
+        )
         assert resp.status_code == 422
 
     async def test_null_bytes_stripped(self, http_client: httpx.AsyncClient):
         """Null bytes in message must not cause a 500 — they are stripped silently."""
-        resp = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "SMOKE-001",
-            "message": "Hello\x00World",
-        })
+        resp = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "SMOKE-001",
+                "message": "Hello\x00World",
+            },
+        )
         assert resp.status_code == 202
 
     async def test_unknown_ticket_returns_404(self, http_client: httpx.AsyncClient):
@@ -138,10 +154,13 @@ class TestFullPipelineSmoke:
 
     async def test_general_inquiry_completes(self, http_client: httpx.AsyncClient):
         """A general inquiry ticket must reach completed or escalated status."""
-        submit = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "C-SMOKE-001",
-            "message": "What is your return policy for electronics?",
-        })
+        submit = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "C-SMOKE-001",
+                "message": "What is your return policy for electronics?",
+            },
+        )
         assert submit.status_code == 202
         ticket_id = submit.json()["ticket_id"]
 
@@ -152,14 +171,15 @@ class TestFullPipelineSmoke:
         )
         assert result["ticket_id"] == ticket_id
 
-    async def test_delivery_delay_completes_with_category(
-        self, http_client: httpx.AsyncClient
-    ):
+    async def test_delivery_delay_completes_with_category(self, http_client: httpx.AsyncClient):
         """A delivery delay ticket must complete and classify as delivery_delay."""
-        submit = await http_client.post("/api/v1/tickets", json={
-            "customer_id": "C-SMOKE-002",
-            "message": "My express delivery is a week late. I need a shipping refund.",
-        })
+        submit = await http_client.post(
+            "/api/v1/tickets",
+            json={
+                "customer_id": "C-SMOKE-002",
+                "message": "My express delivery is a week late. I need a shipping refund.",
+            },
+        )
         assert submit.status_code == 202
         ticket_id = submit.json()["ticket_id"]
 
@@ -170,19 +190,23 @@ class TestFullPipelineSmoke:
             f"Expected delivery_delay, got {result['category']!r}"
         )
 
-    async def test_two_concurrent_tickets_dont_cross(
-        self, http_client: httpx.AsyncClient
-    ):
+    async def test_two_concurrent_tickets_dont_cross(self, http_client: httpx.AsyncClient):
         """Two simultaneous tickets must each get their own final responses."""
         submit1, submit2 = await asyncio.gather(
-            http_client.post("/api/v1/tickets", json={
-                "customer_id": "C-CONC-1",
-                "message": "My delivery is late.",
-            }),
-            http_client.post("/api/v1/tickets", json={
-                "customer_id": "C-CONC-2",
-                "message": "I was charged twice for my order.",
-            }),
+            http_client.post(
+                "/api/v1/tickets",
+                json={
+                    "customer_id": "C-CONC-1",
+                    "message": "My delivery is late.",
+                },
+            ),
+            http_client.post(
+                "/api/v1/tickets",
+                json={
+                    "customer_id": "C-CONC-2",
+                    "message": "I was charged twice for my order.",
+                },
+            ),
         )
         assert submit1.status_code == 202
         assert submit2.status_code == 202
