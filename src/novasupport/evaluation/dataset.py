@@ -7,6 +7,10 @@ Each EvalCase defines:
   - The expected resolution action
   - Keywords that *must* appear in the final response
   - Whether the case uses real DB data (needs seeded postgres + MCP server)
+
+Customer and order IDs refer to the seeded data (scripts/generate_operational_data.py,
+random seed 42). A case that needs an order uses one the customer owns; "escalated" is the
+expected action when the workflow must hand the ticket to a person.
 """
 
 from __future__ import annotations
@@ -64,20 +68,28 @@ EVAL_DATASET: list[EvalCase] = [
     ),
     EvalCase(
         case_id="EVAL-003",
-        description="General delivery inquiry — no order attached",
+        description=(
+            "Late order with no order number: the system cannot check it, so it must ask "
+            "for the order number instead of guessing"
+        ),
         message=(
             "I ordered something a week ago and it's late. "
             "How long does standard shipping usually take?"
         ),
         expected_category="delivery_delay",
-        expected_action="provide_information",
-        response_keywords=["delivery", "shipping"],
+        expected_action="escalated",
+        response_keywords=["order id"],
         requires_db=False,
     ),
     # ── Billing / refund cases ─────────────────────────────────────────────────
     EvalCase(
         case_id="EVAL-004",
-        description="Duplicate charge on credit card",
+        description=(
+            "Duplicate charge that the payment record confirms, on an express order that is "
+            "also late: the reported charge is reversed, not the shipping fee refunded"
+        ),
+        customer_id="C-0015",
+        order_id="ORD-0002",
         message=(
             "I was charged twice for the same order. "
             "I can see two identical charges on my credit card statement. "
@@ -85,25 +97,33 @@ EVAL_DATASET: list[EvalCase] = [
         ),
         expected_category="billing_issue",
         expected_action="reverse_duplicate_charge",
-        response_keywords=["charge", "refund"],
-        requires_db=False,
+        # The exact amount from the payment record must appear in the reply.
+        response_keywords=["duplicate", "charge", "142.97"],
+        requires_db=True,
     ),
     EvalCase(
         case_id="EVAL-005",
-        description="General billing question — how do refunds work",
+        description=(
+            "Refund for a return the system has no record of: no rule covers it, so a "
+            "person checks the return"
+        ),
+        customer_id="C-0002",
+        order_id="ORD-0018",
         message=(
             "How long does it take to get a refund? "
             "I returned a product last week and haven't received my money back."
         ),
         expected_category="refund_request",
-        expected_action="provide_information",
-        response_keywords=["refund", "days"],
-        requires_db=False,
+        expected_action="escalated",
+        response_keywords=["specialist"],
+        requires_db=True,
     ),
     # ── Product issue cases ────────────────────────────────────────────────────
     EvalCase(
         case_id="EVAL-006",
-        description="Damaged product on arrival",
+        description="Damaged product on a delivered order",
+        customer_id="C-0009",
+        order_id="ORD-0016",
         message=(
             "The item I received was completely damaged. "
             "The box was crushed and the product inside is broken. "
@@ -111,20 +131,23 @@ EVAL_DATASET: list[EvalCase] = [
         ),
         expected_category="wrong_item",
         expected_action="send_replacement",
-        response_keywords=["damaged", "replacement", "refund"],
-        requires_db=False,
+        # The policy sends a replacement; the reply must not also promise a refund.
+        response_keywords=["replacement", "business days"],
+        requires_db=True,
     ),
     EvalCase(
         case_id="EVAL-007",
-        description="Wrong item received",
+        description="Wrong item on a delivered order",
+        customer_id="C-0013",
+        order_id="ORD-0017",
         message=(
             "You sent me the wrong product. I ordered a blue jacket size M "
             "but received a red one in size XL. Please send the correct item."
         ),
         expected_category="wrong_item",
         expected_action="send_replacement",
-        response_keywords=["wrong", "correct", "replace"],
-        requires_db=False,
+        response_keywords=["correct", "replace"],
+        requires_db=True,
     ),
     # ── General inquiry cases ─────────────────────────────────────────────────
     EvalCase(
