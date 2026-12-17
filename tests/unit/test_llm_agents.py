@@ -261,6 +261,30 @@ class TestGenerateResponseHandler:
         assert "refund" in result["response_text"].lower()
         assert result["recommended_action"] == "refund_shipping_fee"
 
+    async def test_reply_gets_the_question_and_the_policy_passages(self):
+        """The reply must answer what the customer asked, from the retrieved policy."""
+        with patch(
+            "novasupport.agents.responder.generate_response", new_callable=AsyncMock
+        ) as mock_fn:
+            mock_fn.return_value = "Returns are accepted within 30 days of delivery."
+            await default_registry.dispatch(
+                _cmd(
+                    TaskType.GENERATE_RESPONSE,
+                    {
+                        "recommended_action": "provide_information",
+                        "message": "What is your return policy?",
+                        "policy_sources": [
+                            {"policy_id": "return_policy", "passage": "Returns within 30  days."},
+                            {"policy_id": "faq", "passage": ""},
+                        ],
+                    },
+                )
+            )
+
+        kwargs = mock_fn.call_args.kwargs
+        assert kwargs["customer_message"] == "What is your return policy?"
+        assert kwargs["policy_context"] == "[1] (return_policy) Returns within 30 days."
+
     async def test_template_fallback_on_llm_error(self):
         with patch(
             "novasupport.agents.responder.generate_response", new_callable=AsyncMock

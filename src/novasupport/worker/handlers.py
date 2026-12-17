@@ -269,6 +269,19 @@ async def handle_retrieve_policy(cmd: AgentCommand) -> dict:
     }
 
 
+_MAX_POLICY_PASSAGES = 3
+
+
+def _policy_context(sources: list[dict]) -> str:
+    """The retrieved policy passages as numbered lines for the reply prompt."""
+    lines = []
+    for i, src in enumerate(sources[:_MAX_POLICY_PASSAGES], start=1):
+        passage = " ".join(str(src.get("passage", "")).split())
+        if passage:
+            lines.append(f"[{i}] ({src.get('policy_id', 'policy')}) {passage}")
+    return "\n".join(lines)
+
+
 @registry.register(TaskType.GENERATE_RESPONSE)
 async def handle_generate_response(cmd: AgentCommand) -> dict:
     """
@@ -285,6 +298,8 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
     customer_name = ctx.get("customer_name", "")
     resolution_notes = ctx.get("resolution_notes", "")
     category = ctx.get("category", "general_inquiry")
+    customer_message = ctx.get("message", "")
+    policy_context = _policy_context(ctx.get("policy_sources") or [])
 
     try:
         response_text = await generate_response(
@@ -294,6 +309,8 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
             refund_amount=refund_amount,
             resolution_notes=resolution_notes,
             category=category,
+            customer_message=customer_message,
+            policy_context=policy_context,
         )
         logger.info("Response (LLM) ticket=%s action=%s", cmd.ticket_id, action)
     except Exception as exc:

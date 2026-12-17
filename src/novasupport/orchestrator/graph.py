@@ -464,6 +464,9 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
             "resolution_notes": state.get("resolution_notes", ""),
             "customer_name": state.get("customer_name", ""),
             "customer_tier": state.get("customer_tier", "standard"),
+            # The reply answers the customer's own question from the retrieved policy.
+            "message": state.get("message", ""),
+            "policy_sources": state.get("policy_sources", []),
         },
     )
     data = result.result or {}
