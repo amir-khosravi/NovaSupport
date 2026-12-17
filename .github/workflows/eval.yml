@@ -1,0 +1,145 @@
+name: LLM evaluation
+
+# Runs the evaluation set against the real Claude API. It costs money, so it runs only
+# when a pull request changes prompts, policy, retrieval or the evaluation itself, or
+# when started by hand (Actions > LLM evaluation > Run workflow, on any branch).
+# Without the ANTHROPIC_API_KEY repository secret (or on fork PRs) it skips, green.
+
+on:
+  pull_request:
+    paths:
+      - "src/novasupport/agents/**"
+      - "src/novasupport/policy/**"
+      - "src/novasupport/rag/**"
+      - "src/novasupport/evaluation/**"
+      - "src/novasupport/orchestrator/graph.py"
+      - "tests/evaluation/**"
+      - "data/knowledge/**"
+      - ".github/workflows/eval.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Evaluate prompts against Claude
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Images come from mirror.gcr.io, Google's read-through cache of Docker Hub (same images,
+    # same tags). Anonymous Docker Hub pulls from shared GitHub runners hit Docker Hub's
+    # rate limit (429) and fail the job before any test runs.
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine
+        env:
+          POSTGRES_DB: novasupport
+          POSTGRES_USER: novasupport
+          POSTGRES_PASSWORD: novasupport_secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U novasupport -d novasupport"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: mirror.gcr.io/library/redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      qdrant:
+        image: mirror.gcr.io/qdrant/qdrant:v1.9.4
+        ports: ["6333:6333"]
+    env:
+      POSTGRES_URL: postgresql+asyncpg://novasupport:novasupport_secret@localhost:5432/novasupport
+      KAFKA_BOOTSTRAP_SERVERS: localhost:9094
+      REDIS_URL: redis://localhost:6379/0
+      QDRANT_URL: http://localhost:6333
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check for the API key
+        id: key
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ANTHROPIC_API_KEY secret is not set; skipping the LLM evaluation."
+            echo "Skipped: the \`ANTHROPIC_API_KEY\` repository secret is not set." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+
+
+        if: steps.key.outputs.present == 'true'
+      # Service containers cannot take a start command, so Redpanda runs here.
+      - name: Start Redpanda
+        if: steps.key.outputs.present == 'true'
+        run: |
+          docker run -d --name redpanda -p 9094:9094 mirror.gcr.io/redpandadata/redpanda:v24.1.7 \
+            redpanda start --mode dev-container --smp 1 \
+            --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:9094 \
+            --advertise-kafka-addr internal://localhost:9092,external://localhost:9094
+          for i in $(seq 1 30); do
+            docker exec redpanda rpk cluster health | grep -q 'Healthy: *true' && exit 0
+            sleep 2
+          done
+          docker logs redpanda; exit 1
+
+      - uses: astral-sh/setup-uv@v5
+        if: steps.key.outputs.present == 'true'
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        if: steps.key.outputs.present == 'true'
+        run: uv sync --extra dev --python 3.12
+
+      - name: Cache embedding model
+        if: steps.key.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-all-MiniLM-L6-v2
+
+      - name: Create schema, topics, seed data and policy index
+        if: steps.key.outputs.present == 'true'
+        run: |
+          uv run python infrastructure/init_docker.py
+          uv run python scripts/generate_operational_data.py
+          uv run python scripts/seed_database.py
+          uv run python -m novasupport.rag.indexer
+
+      - name: Start the operational-data MCP server
+        if: steps.key.outputs.present == 'true'
+        run: |
+          # Run the venv's python directly: a background `uv run` holds uv's cache
+          # lock, and setup-uv's post-job cache prune then fails the job.
+          nohup .venv/bin/python -m novasupport.mcp_servers.operational_data.server > mcp.log 2>&1 &
+          for i in $(seq 1 30); do
+            # SSE keeps the connection open, so check the status code, not curl's exit code
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 http://localhost:8001/sse || true)
+            [ "$code" = "200" ] && exit 0
+            sleep 1
+          done
+          cat mcp.log; exit 1
+
+      - name: Run the evaluation
+        if: steps.key.outputs.present == 'true'
+        run: uv run pytest tests/evaluation/test_quality.py -m evaluation -v
+
+      - name: Write the results to the job summary
+        if: always() && steps.key.outputs.present == 'true'
+        run: uv run python scripts/eval_summary.py evaluation_report_no_db.json evaluation_report_full.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evaluation reports
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-reports
+          path: evaluation_report_*.json
+          if-no-files-found: ignore
