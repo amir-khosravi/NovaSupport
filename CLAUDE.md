@@ -21,6 +21,7 @@ Use `uv`. Never `pip install` into the project.
 | Integration tests (needs `docker compose up -d redpanda postgres redis qdrant`) | `uv run pytest tests/integration -m integration` |
 | Whole stack | `docker compose up -d --build`, then http://localhost:8000 |
 | Pre-commit hooks | `uv run pre-commit install` once; they run on every commit |
+| LLM evaluation (real Claude API, costs money) | `uv run pytest tests/evaluation/test_quality.py -m evaluation` locally, or the **LLM evaluation** workflow in CI (runs on PRs that touch prompts, policy, retrieval or evals) |
 
 ## Layout
 
@@ -65,7 +66,8 @@ New code should move toward these; do not add code that moves away from them.
 - One concern per pull request. Branch names: `feat/…`, `fix/…`, `chore/…`, `docs/…`.
 - Conventional commit messages (`fix(orchestrator): persist workflow state`).
 - Bug fixes start with a failing test that reproduces the bug.
-- A change to a prompt or model needs an evaluation run attached to the pull request.
+- A change to a prompt or model needs an evaluation run on the pull request (the LLM evaluation
+  workflow posts its results in the job summary).
 - A significant design choice gets an ADR in `docs/adr/` (copy `docs/adr/template.md`).
 - Keep `README.md` true: it must not claim anything the code does not do.
 - Definition of done: CI green (lint, format, types, unit and integration tests), docs updated.
