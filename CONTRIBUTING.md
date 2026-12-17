@@ -30,6 +30,7 @@ Use `uv`. Never `pip install` into the project.
 | `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
 | `src/novasupport/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
 | `src/novasupport/agents/` | Claude calls: triage, resolver, responder |
+| `src/novasupport/policy/` | Deterministic resolution rules: action and refund amount |
 | `src/novasupport/streaming/` | Kafka event schemas, producer, consumer |
 | `src/novasupport/rag/` | Chunker, embedder, Qdrant indexer and retriever |
 | `src/novasupport/mcp_servers/` | MCP server and client for operational data |
