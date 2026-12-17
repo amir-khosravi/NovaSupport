@@ -88,8 +88,8 @@ sequenceDiagram
 
     Orch->>Kafka: triage_ticket command
     Kafka->>Worker: Execute
-    Worker->>Claude: Classify ticket
-    Claude-->>Worker: category · priority
+    Worker->>Claude: Classify ticket, extract claims
+    Claude-->>Worker: category · priority · claims
     Worker->>Kafka: agent.results
     Kafka->>Orch: triage done
 
@@ -108,6 +108,11 @@ sequenceDiagram
         Kafka->>Worker: Execute
         Worker->>MCP: Query PostgreSQL
         MCP-->>Worker: customer data
+    and
+        Orch->>Kafka: get_payment command
+        Kafka->>Worker: Execute
+        Worker->>MCP: Query PostgreSQL
+        MCP-->>Worker: payment data
     end
 
     Orch->>Kafka: retrieve_policy command
@@ -115,17 +120,14 @@ sequenceDiagram
     Worker->>Qdrant: Semantic search
     Qdrant-->>Worker: Top-3 policy passages
 
-    Orch->>Kafka: resolve_ticket command
-    Kafka->>Worker: Execute
-    Worker->>Claude: Reason over facts + policy
-    Claude-->>Worker: action · confidence 0.92
+    Orch->>Orch: Policy rules decide action + refund (no LLM)
 
     Orch->>Kafka: generate_response command
     Kafka->>Worker: Execute
     Worker->>Claude: Write customer reply
     Claude-->>Worker: Personalised response
 
-    Orch->>Orch: Quality Check (confidence ≥ 0.75?)
+    Orch->>Orch: Quality check (reply states the exact refund?)
     Orch-->>API: ✅ APPROVED → deliver
     API-->>Customer: Real-time SSE response
 ```
@@ -134,34 +136,43 @@ sequenceDiagram
 
 ## 🤖 Resolution Decision Tree
 
+The LLM classifies the ticket and extracts what the customer claims. The action and the
+refund amount are decided by tested Python rules (`src/novasupport/policy/engine.py`,
+[ADR 0005](docs/adr/0005-deterministic-policy-engine.md)); money comes only from the database.
+
 ```mermaid
 flowchart TD
-    Start([🎫 Ticket Received]) --> Triage[🎯 LLM Triage\nClassify category & priority]
+    Start([🎫 Ticket Received]) --> Triage[🎯 LLM Triage\nCategory, priority, claims]
     Triage --> Missing{Required info\nmissing?}
     Missing -->|Yes| Escalate1[⚠️ Escalate\nAsk for details]
 
-    Missing -->|No| Fetch[⚡ Parallel Fetch\nOrder · Shipment · Customer]
-    Fetch --> RAG[📚 RAG Policy Search\nQdrant semantic search]
-    RAG --> LLM[🤖 Claude Resolution\nReason over facts + policies]
+    Missing -->|No| Fetch[⚡ Parallel Fetch\nOrder · Shipment · Customer · Payment]
+    Fetch --> Owns{Customer owns\nthe order?}
+    Owns -->|No| Escalate1
+    Owns -->|Yes| RAG[📚 RAG Policy Search\nQdrant semantic search]
+    RAG --> S{Injury, legal, fraud\nor asks for a person?}
+    S -->|Yes| Escalate2[⚠️ Escalate\nSpecialist team 24h]
 
-    LLM --> R1{Express shipping\n+ delay > 3 days?}
-    R1 -->|Yes| A1[💰 refund_shipping_fee\nconfidence 0.92]
+    S -->|No| R1{Express, 7+ days late\n+ wants to cancel?}
+    R1 -->|Yes| A0[💸 full_refund\norder total]
+    R1 -->|No| R2{Express, more than\n3 days late?}
+    R2 -->|Yes| A1[💰 refund_shipping_fee\nshipping fee]
 
-    R1 -->|No| R2{Duplicate\ncharge?}
-    R2 -->|Yes| A2[🔄 reverse_duplicate_charge\nconfidence 0.95]
+    R2 -->|No| R3{Duplicate charge\nreported or billing?}
+    R3 -->|Confirmed in\npayment records| A2[🔄 reverse_duplicate_charge\ncharged amount]
+    R3 -->|Not confirmed| Escalate2
 
-    R2 -->|No| R3{Damaged or\nwrong item?}
-    R3 -->|Yes| A3[📦 send_replacement\nconfidence 0.88]
+    R3 -->|No| R4{Damaged or\nwrong item?}
+    R4 -->|Yes| A3[📦 send_replacement]
+    R4 -->|No| R5{Question or delay\ninside policy?}
+    R5 -->|Yes| A4[ℹ️ provide_information]
+    R5 -->|No| Escalate2
 
-    R3 -->|No| R4{Policy\nquestion?}
-    R4 -->|Yes| A4[ℹ️ provide_information\nconfidence 0.85]
-
-    R4 -->|No| R5{Standard delay\nor ambiguous?}
-    R5 -->|Delay| A5[📍 provide_information\nconfidence 0.82]
-    R5 -->|Ambiguous| A6[🔁 follow_up\nconfidence 0.65]
-
-    A1 & A2 & A3 & A4 & A5 --> QC{Quality Check\nconfidence ≥ 0.75?}
-    A6 --> Escalate2[⚠️ Escalate\nSpecialist team 24h]
+    A0 & A1 & A2 --> Limit{Refund over\n$500?}
+    Limit -->|Yes| Escalate2
+    Limit -->|No| Reply
+    A3 & A4 --> Reply[✍️ LLM writes the reply]
+    Reply --> QC{Quality check\nreply states the amount?}
 
     QC -->|✅ Pass| Deliver[🎉 Deliver to Customer\nReal-time via SSE]
     QC -->|❌ Fail| Escalate2
@@ -170,11 +181,11 @@ flowchart TD
     style Deliver fill:#059669,color:#fff
     style Escalate1 fill:#dc2626,color:#fff
     style Escalate2 fill:#dc2626,color:#fff
+    style A0 fill:#d97706,color:#fff
     style A1 fill:#d97706,color:#fff
     style A2 fill:#d97706,color:#fff
     style A3 fill:#d97706,color:#fff
     style A4 fill:#0891b2,color:#fff
-    style A5 fill:#0891b2,color:#fff
 ```
 
 ---
@@ -213,7 +224,8 @@ novasupport/
 │   ├── api/                  # FastAPI intake + SSE real-time stream + static UI
 │   ├── orchestrator/         # LangGraph multi-step workflow
 │   ├── worker/               # Kafka consumers + task handlers
-│   ├── agents/               # LLM triage, resolver, responder
+│   ├── agents/               # LLM triage (category + claims) and responder
+│   ├── policy/               # Deterministic rules: action and refund amount
 │   ├── rag/                  # Chunk, embed (all-MiniLM-L6-v2), index and search Qdrant
 │   ├── mcp_servers/          # MCP server and client for PostgreSQL operational data
 │   ├── streaming/            # Kafka schemas, producer, consumer

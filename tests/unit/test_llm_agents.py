@@ -14,10 +14,19 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from novasupport.agents.resolver import ResolverResult
 from novasupport.agents.triage import TriageResult
 from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
 from novasupport.worker.handlers import registry as default_registry
+
+NO_CLAIMS = {
+    "wants_human": False,
+    "legal_threat": False,
+    "injury_reported": False,
+    "fraud_suspected": False,
+    "reports_duplicate_charge": False,
+    "reports_damaged_or_wrong_item": False,
+    "wants_cancellation": False,
+}
 
 
 def _cmd(task_type: TaskType, payload: dict | None = None) -> AgentCommand:
@@ -41,6 +50,7 @@ class TestTriageHandler:
             requires_order_lookup=True,
             requires_policy_retrieval=True,
             language="en",
+            **NO_CLAIMS,
         )
         with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
@@ -63,6 +73,7 @@ class TestTriageHandler:
             requires_order_lookup=False,
             requires_policy_retrieval=False,
             language="en",
+            **NO_CLAIMS,
         )
         with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
@@ -116,102 +127,103 @@ class TestTriageHandler:
         assert result["priority"] == "low"
 
 
-# ── RESOLVE_TICKET ────────────────────────────────────────────────────────────
+# ── Claim extraction ──────────────────────────────────────────────────────────
 
 
-class TestResolveHandler:
-    async def test_llm_refund_decision_mapped_correctly(self):
-        llm_output = ResolverResult(
-            recommended_action="refund_shipping_fee",
-            refund_amount=24.99,
-            resolution_notes="Express delay exceeds 3-day threshold per policy.",
-            confidence=0.92,
+class TestTriageClaims:
+    async def test_llm_claims_are_returned(self):
+        llm_output = TriageResult(
+            category="billing_issue",
+            priority="high",
+            requires_order_lookup=True,
+            requires_policy_retrieval=True,
+            language="en",
+            **{**NO_CLAIMS, "reports_duplicate_charge": True, "wants_human": True},
         )
-        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.return_value = llm_output
-
             result = await default_registry.dispatch(
-                _cmd(
-                    TaskType.RESOLVE_TICKET,
-                    {
-                        "category": "delivery_delay",
-                        "days_delayed": 5,
-                        "shipping_fee": 24.99,
-                        "shipping_method": "express",
-                        "policy_sources": [],
-                        "customer_tier": "gold",
-                    },
-                )
+                _cmd(TaskType.TRIAGE_TICKET, {"message": "Charged twice. Get me a human."})
             )
+        assert result["claims"] == {
+            **NO_CLAIMS,
+            "reports_duplicate_charge": True,
+            "wants_human": True,
+        }
 
-        assert result["recommended_action"] == "refund_shipping_fee"
-        assert result["refund_amount"] == pytest.approx(24.99)
-        assert result["confidence"] == pytest.approx(0.92)
-        assert "resolution_notes" in result
-
-    async def test_llm_follow_up_decision(self):
-        llm_output = ResolverResult(
-            recommended_action="follow_up",
-            refund_amount=0.0,
-            resolution_notes="No automatic resolution available.",
-            confidence=0.70,
-        )
-        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
-            mock_fn.return_value = llm_output
-
-            result = await default_registry.dispatch(
-                _cmd(
-                    TaskType.RESOLVE_TICKET,
-                    {
-                        "category": "general_inquiry",
-                        "days_delayed": 0,
-                        "shipping_fee": 0.0,
-                        "policy_sources": [],
-                    },
-                )
-            )
-
-        assert result["recommended_action"] == "follow_up"
-        assert result["refund_amount"] == pytest.approx(0.0)
-
-    async def test_rule_fallback_express_delay(self):
-        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
-            mock_fn.side_effect = ValueError("ANTHROPIC_API_KEY not configured")
-
-            result = await default_registry.dispatch(
-                _cmd(
-                    TaskType.RESOLVE_TICKET,
-                    {
-                        "category": "delivery_delay",
-                        "days_delayed": 5,
-                        "shipping_fee": 24.99,
-                        "shipping_method": "express",
-                        "policy_sources": [],
-                    },
-                )
-            )
-
-        assert result["recommended_action"] == "refund_shipping_fee"
-        assert result["refund_amount"] == pytest.approx(24.99)
-
-    async def test_rule_fallback_on_time_no_refund(self):
-        with patch("novasupport.agents.resolver.resolve_ticket", new_callable=AsyncMock) as mock_fn:
+    @pytest.mark.parametrize(
+        ("message", "claim"),
+        [
+            ("I was charged twice for this order", "reports_duplicate_charge"),
+            ("The vase arrived broken", "reports_damaged_or_wrong_item"),
+            ("Please cancel my order", "wants_cancellation"),
+            ("I want to talk to a real person", "wants_human"),
+            ("My lawyer will hear about this", "legal_threat"),
+            ("The kettle burned my hand, I was injured", "injury_reported"),
+            ("There is an unauthorized charge on my card", "fraud_suspected"),
+        ],
+    )
+    async def test_keyword_fallback_extracts_claims(self, message: str, claim: str):
+        with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
             mock_fn.side_effect = RuntimeError("API unavailable")
-
             result = await default_registry.dispatch(
-                _cmd(
-                    TaskType.RESOLVE_TICKET,
-                    {
-                        "category": "delivery_delay",
-                        "days_delayed": 1,
-                        "shipping_fee": 9.99,
-                        "policy_sources": [],
-                    },
-                )
+                _cmd(TaskType.TRIAGE_TICKET, {"message": message})
             )
+        assert result["claims"][claim] is True
 
-        assert result["recommended_action"] == "provide_information"
-        assert result["refund_amount"] == pytest.approx(0.0)
+    async def test_claims_cover_every_policy_claim(self):
+        import dataclasses
+
+        from novasupport.policy import CustomerClaims
+
+        names = {f.name for f in dataclasses.fields(CustomerClaims)}
+        assert names == set(NO_CLAIMS)
+        assert names <= set(TriageResult.model_fields)
+
+
+# ── QUALITY_CHECK ─────────────────────────────────────────────────────────────
+
+
+class TestQualityGate:
+    async def _check(self, payload: dict) -> dict:
+        return await default_registry.dispatch(_cmd(TaskType.QUALITY_CHECK, payload))
+
+    async def test_reply_stating_the_refund_passes(self):
+        result = await self._check(
+            {
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "12.99",
+                "response_text": "We are refunding $12.99 CAD within 5 business days.",
+            }
+        )
+        assert result["validation_passed"] is True
+
+    async def test_reply_with_wrong_amount_fails(self):
+        result = await self._check(
+            {
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "12.99",
+                "response_text": "We are refunding $24.99 CAD within 5 business days.",
+            }
+        )
+        assert result["validation_passed"] is False
+        assert "12.99" in result["notes"]
+
+    async def test_empty_reply_fails(self):
+        result = await self._check(
+            {"recommended_action": "provide_information", "refund_amount": "0", "response_text": ""}
+        )
+        assert result["validation_passed"] is False
+
+    async def test_reply_without_money_passes(self):
+        result = await self._check(
+            {
+                "recommended_action": "send_replacement",
+                "refund_amount": "0.00",
+                "response_text": "A replacement ships within 3-5 business days.",
+            }
+        )
+        assert result["validation_passed"] is True
 
 
 # ── GENERATE_RESPONSE ─────────────────────────────────────────────────────────

@@ -51,7 +51,9 @@ class TaskType(str, Enum):
     GET_PAYMENT = "get_payment"
     GET_SHIPMENT = "get_shipment"
     RETRIEVE_POLICY = "retrieve_policy"
-    RESOLVE_TICKET = "resolve_ticket"
+    RESOLVE_TICKET = (
+        "resolve_ticket"  # no longer dispatched (decided in-process); kept so old events parse
+    )
     GENERATE_RESPONSE = "generate_response"
     QUALITY_CHECK = "quality_check"
 

@@ -13,6 +13,7 @@ This is the demo scenario:
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 
 from novasupport.config.settings import settings
 from novasupport.orchestrator.graph import WorkflowContext, build_graph
@@ -120,7 +121,8 @@ class TestOrchestratorEndToEnd:
         assert final["days_delayed"] > 3
         assert len(final["policy_sources"]) >= 1
         assert final["recommended_action"] == "refund_shipping_fee"
-        assert abs(final["refund_amount"] - final["shipping_fee"]) < 0.01
+        assert Decimal(final["refund_amount"]) == Decimal(str(final["shipping_fee"]))
+        assert final["resolution_rule"] == "express_significant_delay"
         assert final["shipping_fee"] > 0
         assert final["quality_status"] == "approved"
         assert final["validation_passed"] is True

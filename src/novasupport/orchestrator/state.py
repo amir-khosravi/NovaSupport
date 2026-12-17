@@ -8,7 +8,7 @@ LangGraph merges updates automatically after each node completes.
 State lifecycle:
   ticket fields set at intake → triage fills category/priority →
   fetch nodes fill order/shipment → policy fills sources →
-  resolve fills resolution → generate fills response →
+  policy rules fill resolution → generate fills response →
   quality fills quality_status → complete fills final_*
 """
 
@@ -31,6 +31,7 @@ class WorkflowState(TypedDict, total=False):
     triage_priority: str  # "high" | "medium" | "low"
     requires_order_lookup: bool
     requires_policy_retrieval: bool
+    claims: dict[str, bool]  # what the customer says (novasupport.policy.CustomerClaims)
 
     # ── customer context (GET_CUSTOMER) ──────────────────────────────────────
     customer_name: str
@@ -48,14 +49,17 @@ class WorkflowState(TypedDict, total=False):
     carrier: str
     tracking_number: str
 
+    # ── payment context (GET_PAYMENT) ────────────────────────────────────────
+    verified_duplicate_amount: str | None  # Decimal as str; None = no confirmed duplicate
+
     # ── policy retrieval (RETRIEVE_POLICY) ───────────────────────────────────
     policy_sources: list[dict]  # [{policy_id, title, passage, relevance_score}]
 
-    # ── resolution (RESOLVE_TICKET) ──────────────────────────────────────────
-    recommended_action: str  # "refund_shipping_fee" | "follow_up" | ...
-    refund_amount: float
+    # ── resolution (novasupport.policy.decide, in the orchestrator) ──────────
+    recommended_action: str  # a ResolutionAction value
+    refund_amount: str  # Decimal as str, e.g. "12.99"
     resolution_notes: str
-    resolution_confidence: float
+    resolution_rule: str  # the policy rule that fired
 
     # ── response generation (GENERATE_RESPONSE) ──────────────────────────────
     response_text: str
