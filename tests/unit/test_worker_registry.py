@@ -75,7 +75,8 @@ class TestHandlerRegistry:
 class TestDefaultRegistry:
     def test_all_task_types_registered(self):
         registered = set(default_registry.registered_types)
-        expected = {t.value for t in TaskType}
+        # RESOLVE_TICKET is decided in the orchestrator by the policy engine.
+        expected = {t.value for t in TaskType} - {TaskType.RESOLVE_TICKET.value}
         assert registered == expected, f"Missing: {expected - registered}"
 
 
@@ -186,37 +187,6 @@ class TestRetrievePolicyHandler:
         assert "relevance_score" in first
 
 
-class TestResolveTicketHandler:
-    async def test_delayed_order_triggers_refund_action(self):
-        cmd = _make_command(
-            TaskType.RESOLVE_TICKET,
-            {
-                "order_id": "ORD-0001",
-                "category": "delivery_delay",
-                "days_delayed": 5,
-                "shipping_fee": 24.99,
-                "shipping_method": "express",
-            },
-        )
-        result = await default_registry.dispatch(cmd)
-        assert result["recommended_action"] == "refund_shipping_fee"
-        assert result["refund_amount"] == pytest.approx(24.99)
-
-    async def test_on_time_order_no_refund(self):
-        cmd = _make_command(
-            TaskType.RESOLVE_TICKET,
-            {
-                "order_id": "ORD-0002",
-                "category": "delivery_delay",
-                "days_delayed": 1,
-                "shipping_fee": 9.99,
-            },
-        )
-        result = await default_registry.dispatch(cmd)
-        assert result["recommended_action"] == "provide_information"
-        assert result["refund_amount"] == pytest.approx(0.0)
-
-
 class TestGenerateResponseHandler:
     async def test_refund_action_produces_refund_text(self):
         cmd = _make_command(
@@ -250,19 +220,27 @@ class TestGenerateResponseHandler:
 
 
 class TestQualityCheckHandler:
-    async def test_high_confidence_passes(self):
+    async def test_reply_with_the_refund_amount_passes(self):
         cmd = _make_command(
             TaskType.QUALITY_CHECK,
-            {"recommended_action": "refund_shipping_fee", "confidence": 0.92},
+            {
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "24.99",
+                "response_text": "We are refunding $24.99 CAD.",
+            },
         )
         result = await default_registry.dispatch(cmd)
         assert result["validation_passed"] is True
         assert result["quality_status"] == "approved"
 
-    async def test_low_confidence_fails(self):
+    async def test_reply_missing_the_refund_amount_fails(self):
         cmd = _make_command(
             TaskType.QUALITY_CHECK,
-            {"recommended_action": "refund_shipping_fee", "confidence": 0.50},
+            {
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "24.99",
+                "response_text": "We are refunding your shipping fee.",
+            },
         )
         result = await default_registry.dispatch(cmd)
         assert result["validation_passed"] is False

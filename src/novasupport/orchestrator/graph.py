@@ -49,6 +49,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
+from decimal import Decimal
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
@@ -60,8 +61,16 @@ from novasupport.orchestrator.result_bus import ResultBus
 from novasupport.orchestrator.state import WorkflowState
 from novasupport.orchestrator.step_events import emit_step
 from novasupport.persistence.workflow_repository import WorkflowRecord, WorkflowRepository
+from novasupport.policy import CustomerClaims, OrderFacts, decide
 from novasupport.streaming.producer import KafkaEventProducer
-from novasupport.streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
+from novasupport.streaming.schemas import (
+    AgentCommand,
+    AgentResult,
+    TaskStatus,
+    TaskType,
+    TicketCategory,
+    new_id,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -269,16 +278,15 @@ async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
         "triage_priority": data.get("priority", "low"),
         "requires_order_lookup": requires_order_lookup,
         "requires_policy_retrieval": data.get("requires_policy_retrieval", False),
+        "claims": data.get("claims", {}),
         "escalation_reason": escalation_reason,
     }
 
 
 async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> dict:
     """
-    Phase 7 — Parallel fetch: GET_ORDER + GET_SHIPMENT + GET_CUSTOMER
-    all dispatched simultaneously.
-
-    Latency: ~max(0.2, 0.2, 0.1) = ~0.2s  instead of  0.2 + 0.2 + 0.1 = 0.5s
+    Parallel fetch: GET_ORDER, GET_SHIPMENT, GET_CUSTOMER and GET_PAYMENT are
+    dispatched at once, so latency is the slowest lookup, not the sum.
     """
     ctx = _ctx(config)
     t0 = time.monotonic()
@@ -293,10 +301,11 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
             (TaskType.GET_ORDER, {"order_id": order_id, "customer_id": customer_id}),
             (TaskType.GET_SHIPMENT, {"order_id": order_id}),
             (TaskType.GET_CUSTOMER, {"customer_id": customer_id}),
+            (TaskType.GET_PAYMENT, {"order_id": order_id}),
         ],
     )
 
-    order_data, shipment_data, customer_data = [r.result or {} for r in results]
+    order_data, shipment_data, customer_data, payment_data = [r.result or {} for r in results]
     elapsed = time.monotonic() - t0
 
     # Fail closed. The order's owner comes from the database and must match the
@@ -308,8 +317,13 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
     if not shipment_data.get("found"):
         shipment_data = {"shipment_status": "not_shipped", "days_delayed": 0}
 
+    # A duplicate charge counts only when the payment record confirms it.
+    verified_duplicate: str | None = None
+    if payment_data.get("found") and payment_data.get("duplicate_charge"):
+        verified_duplicate = str(payment_data.get("amount_charged", "0"))
+
     logger.info(
-        "fetch_context  parallel=3  elapsed=%.3fs  wf=%s",
+        "fetch_context  parallel=4  elapsed=%.3fs  wf=%s",
         elapsed,
         state["workflow_id"],
     )
@@ -343,6 +357,8 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
         "customer_name": customer_data.get("name", ""),
         "customer_tier": customer_data.get("tier", "standard"),
         "customer_email": customer_data.get("email", ""),
+        # payment
+        "verified_duplicate_amount": verified_duplicate,
     }
 
 
@@ -376,42 +392,59 @@ async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> 
     }
 
 
+def _decimal(value: object) -> Decimal:
+    """Money from state (float, int or str) as Decimal, via str so 12.99 stays 12.99."""
+    return Decimal(str(value if value is not None else "0"))
+
+
 async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
+    """
+    Decide the action and refund with the deterministic policy engine (ADR 0005).
+
+    No LLM and no worker: the inputs are the claims triage extracted and the facts
+    fetch_context read from the database. Money is Decimal and comes only from facts.
+    """
     ctx = _ctx(config)
-    result = await _dispatch_and_wait(
-        ctx,
-        state,
-        TaskType.RESOLVE_TICKET,
-        payload={
-            "category": state.get("triage_category", "general_inquiry"),
-            "message": state.get("message", ""),
-            "order_id": state.get("order_id"),
-            "days_delayed": state.get("days_delayed", 0),
-            "shipping_fee": state.get("shipping_fee", 0.0),
-            "shipping_method": state.get("order_shipping_method", "standard"),
-            "order_total": state.get("order_total", 0.0),
-            "shipment_status": state.get("shipment_status", "unknown"),
-            "policy_sources": state.get("policy_sources", []),
-            "customer_tier": state.get("customer_tier", "standard"),
-        },
+    raw_claims = state.get("claims") or {}
+    claims = CustomerClaims(
+        **{k: bool(raw_claims.get(k, False)) for k in CustomerClaims.__dataclass_fields__}
     )
-    data = result.result or {}
+    duplicate = state.get("verified_duplicate_amount")
+    facts = OrderFacts(
+        shipping_method=state.get("order_shipping_method", "standard"),
+        days_delayed=int(state.get("days_delayed", 0)),
+        shipping_fee=_decimal(state.get("shipping_fee", 0)),
+        order_total=_decimal(state.get("order_total", 0)),
+        verified_duplicate_amount=_decimal(duplicate) if duplicate is not None else None,
+    )
+    try:
+        category = TicketCategory(state.get("triage_category", "general_inquiry"))
+    except ValueError:
+        category = TicketCategory.GENERAL_INQUIRY
+
+    decision = decide(category, claims, facts)
+
     await emit_step(
         ctx.redis,
         state["workflow_id"],
         "resolve",
-        "⚖️ Resolution Decision (LLM)",
+        "⚖️ Resolution Decision (policy rules)",
         {
-            "action": data.get("recommended_action", "follow_up"),
-            "refund_amount": data.get("refund_amount", 0.0),
-            "confidence": round(data.get("confidence", 0.0), 2),
+            "action": decision.action.value,
+            "refund_amount": str(decision.refund_amount),
+            "rule": decision.rule,
+            "escalation": decision.escalation.value if decision.escalation else None,
         },
     )
     return {
-        "recommended_action": data.get("recommended_action", "follow_up"),
-        "refund_amount": data.get("refund_amount", 0.0),
-        "resolution_notes": data.get("resolution_notes", ""),
-        "resolution_confidence": data.get("confidence", 0.0),
+        "recommended_action": decision.action.value,
+        # Kept as a string in state: exact, and JSON-safe for events and persistence.
+        "refund_amount": str(decision.refund_amount),
+        "resolution_notes": decision.explanation,
+        "resolution_rule": decision.rule,
+        "escalation_reason": (
+            f"policy:{decision.escalation.value}" if decision.escalation else None
+        ),
     }
 
 
@@ -457,7 +490,7 @@ async def quality_check_node(state: WorkflowState, config: RunnableConfig) -> di
         TaskType.QUALITY_CHECK,
         payload={
             "recommended_action": state.get("recommended_action", "follow_up"),
-            "confidence": state.get("resolution_confidence", 0.0),
+            "refund_amount": state.get("refund_amount", "0"),
             "response_text": state.get("response_text", ""),
         },
     )
@@ -485,11 +518,11 @@ async def complete_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
     final_action = state.get("recommended_action", "follow_up")
 
     logger.info(
-        "Workflow COMPLETED  wf=%s  ticket=%s  action=%s  refund=%.2f  customer_tier=%s",
+        "Workflow COMPLETED  wf=%s  ticket=%s  action=%s  refund=%s  customer_tier=%s",
         state["workflow_id"],
         state["ticket_id"],
         final_action,
-        state.get("refund_amount", 0.0),
+        state.get("refund_amount", "0"),
         state.get("customer_tier", "unknown"),
     )
 
@@ -526,7 +559,7 @@ async def complete_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
                     "days_delayed": state.get("days_delayed", 0),
                     "shipping_fee": state.get("shipping_fee", 0.0),
                     "customer_tier": state.get("customer_tier", "standard"),
-                    "resolution_confidence": state.get("resolution_confidence", 0.0),
+                    "resolution_rule": state.get("resolution_rule"),
                 },
             )
         )
@@ -552,6 +585,17 @@ _LOOKUP_ESCALATIONS = {
     ),
 }
 
+# Escalations decided by the policy engine. The customer sees a neutral message;
+# the reason (e.g. fraud_suspected) is for the person who picks the ticket up.
+_POLICY_ESCALATION_MESSAGE = (
+    "Your request needs a member of our team to review it. "
+    "A specialist will contact you with a resolution within 24 hours."
+)
+_HUMAN_REQUESTED_MESSAGE = (
+    "Of course. We've passed your request to a member of our support team, "
+    "who will contact you within 24 hours."
+)
+
 
 async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> dict:
     """Terminal escalation node. Persists to PostgreSQL with a context-specific message."""
@@ -562,6 +606,13 @@ async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
     if existing_reason in _LOOKUP_ESCALATIONS:
         reason = existing_reason
         final_response = _LOOKUP_ESCALATIONS[existing_reason]
+    elif existing_reason.startswith("policy:"):
+        reason = existing_reason
+        final_response = (
+            _HUMAN_REQUESTED_MESSAGE
+            if existing_reason == "policy:human_requested"
+            else _POLICY_ESCALATION_MESSAGE
+        )
     elif existing_reason.startswith("missing_required_info:"):
         missing_fields = existing_reason.split(":", 1)[1].replace(",", " and ")
         reason = f"Missing required information: {missing_fields}"
@@ -572,9 +623,8 @@ async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
             f"a specialist will assist you within 24 hours."
         )
     else:
-        confidence = state.get("resolution_confidence", 0.0)
         action = state.get("recommended_action", "unknown")
-        reason = f"Specialist review required: confidence={confidence:.0%}, action={action}"
+        reason = f"quality_check_failed: action={action}"
         final_response = (
             "Your request has been forwarded to our specialist team for careful review. "
             "We will contact you with a resolution within 24 hours."
@@ -615,9 +665,7 @@ async def escalate_ticket_node(state: WorkflowState, config: RunnableConfig) -> 
                 refund_amount=0.0,
                 final_response=final_response,
                 escalation_reason=reason,
-                state_json={
-                    "resolution_confidence": state.get("resolution_confidence", 0.0),
-                },
+                state_json={"resolution_rule": state.get("resolution_rule")},
             )
         )
 
@@ -646,6 +694,13 @@ def route_after_fetch_context(state: WorkflowState) -> str:
     if state.get("escalation_reason"):
         return "escalate_ticket"
     return "retrieve_policy"
+
+
+def route_after_resolve(state: WorkflowState) -> str:
+    """The policy engine escalated (e.g. legal threat, refund over limit) → escalate."""
+    if state.get("escalation_reason"):
+        return "escalate_ticket"
+    return "generate_response"
 
 
 def route_after_quality(state: WorkflowState) -> str:
@@ -691,7 +746,11 @@ def build_graph() -> CompiledStateGraph:
         {"retrieve_policy": "retrieve_policy", "escalate_ticket": "escalate_ticket"},
     )
     graph.add_edge("retrieve_policy", "resolve")
-    graph.add_edge("resolve", "generate_response")
+    graph.add_conditional_edges(
+        "resolve",
+        route_after_resolve,
+        {"generate_response": "generate_response", "escalate_ticket": "escalate_ticket"},
+    )
     graph.add_edge("generate_response", "quality_check")
 
     graph.add_conditional_edges(

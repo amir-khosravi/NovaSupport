@@ -128,22 +128,22 @@ class TestWorkerServiceEndToEnd:
         assert result.result["category"] == "delivery_delay"
         assert result.result["priority"] == "high"
 
-    async def test_resolve_ticket_produces_refund_action(self):
+    async def test_generate_response_states_the_refund(self):
         """
-        Worker receives RESOLVE_TICKET for a 5-day-delayed express order
-        and returns refund_shipping_fee action.
+        Worker receives GENERATE_RESPONSE for a shipping-fee refund and returns a
+        reply that states the exact amount (template fallback without an API key).
         """
         corr_id = new_id()
         wf_id = new_id()
         cmd = AgentCommand(
             workflow_id=wf_id,
             ticket_id="TKT-INT-002",
-            task_type=TaskType.RESOLVE_TICKET,
+            task_type=TaskType.GENERATE_RESPONSE,
             payload={
                 "category": "delivery_delay",
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "24.99",
                 "days_delayed": 5,
-                "shipping_fee": 24.99,
-                "shipping_method": "express",
                 "order_id": "ORD-0001",
             },
             correlation_id=corr_id,
@@ -174,7 +174,7 @@ class TestWorkerServiceEndToEnd:
 
         assert result.is_success()
         assert result.result["recommended_action"] == "refund_shipping_fee"
-        assert abs(result.result["refund_amount"] - 24.99) < 0.01
+        assert "24.99" in result.result["response_text"]
 
     async def test_causation_id_chain_preserved(self):
         """
@@ -186,7 +186,11 @@ class TestWorkerServiceEndToEnd:
             workflow_id=wf_id,
             ticket_id="TKT-INT-003",
             task_type=TaskType.QUALITY_CHECK,
-            payload={"recommended_action": "refund_shipping_fee", "confidence": 0.95},
+            payload={
+                "recommended_action": "refund_shipping_fee",
+                "refund_amount": "24.99",
+                "response_text": "We are refunding $24.99 CAD.",
+            },
             correlation_id=corr_id,
         )
         original_event_id = cmd.event_id

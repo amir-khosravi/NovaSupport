@@ -7,6 +7,8 @@ empathetic reply personalised to the customer's name and situation.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -64,7 +66,7 @@ async def generate_response(
     customer_name: str,
     order_id: str,
     recommended_action: str,
-    refund_amount: float,
+    refund_amount: Decimal,
     resolution_notes: str = "",
     category: str = "general_inquiry",
 ) -> str:

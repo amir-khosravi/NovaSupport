@@ -8,16 +8,22 @@ missing record is reported as found=False so the orchestrator escalates.
 
 TaskType values (from src/novasupport/streaming/schemas.py):
   TRIAGE_TICKET, GET_CUSTOMER, GET_ORDER, GET_PAYMENT,
-  GET_SHIPMENT, RETRIEVE_POLICY, RESOLVE_TICKET,
+  GET_SHIPMENT, RETRIEVE_POLICY,
   GENERATE_RESPONSE, QUALITY_CHECK
+
+The resolution itself (action and refund amount) is decided in the orchestrator
+by novasupport.policy.decide(), not by a worker.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
+from decimal import Decimal
 
-from novasupport.streaming.schemas import AgentCommand, ResolutionAction, TaskType, TicketCategory
+from novasupport.policy import CustomerClaims
+from novasupport.streaming.schemas import AgentCommand, TaskType, TicketCategory
 from novasupport.worker.registry import HandlerRegistry
 
 logger = logging.getLogger(__name__)
@@ -60,6 +66,7 @@ async def handle_triage(cmd: AgentCommand) -> dict:
             "requires_order_lookup": result.requires_order_lookup,
             "requires_policy_retrieval": result.requires_policy_retrieval,
             "language": result.language,
+            "claims": {name: bool(getattr(result, name)) for name in CLAIM_FIELDS},
         }
     except Exception as exc:
         logger.warning("LLM unavailable for TRIAGE (%s) — keyword fallback", exc)
@@ -90,7 +97,26 @@ async def handle_triage(cmd: AgentCommand) -> dict:
         "requires_order_lookup": req_order,
         "requires_policy_retrieval": req_policy,
         "language": cmd.payload.get("language", "en"),
+        "claims": _keyword_claims(msg),
     }
+
+
+CLAIM_FIELDS = tuple(f.name for f in dataclasses.fields(CustomerClaims))
+
+_CLAIM_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "wants_human": ("human", "real person", "speak to someone", "talk to someone", "agent"),
+    "legal_threat": ("lawyer", "lawsuit", "legal action", "sue "),
+    "injury_reported": ("injur", "hurt", "burn", "cut myself"),
+    "fraud_suspected": ("fraud", "unauthorized", "unauthorised", "didn't make", "hacked"),
+    "reports_duplicate_charge": ("charged twice", "double charge", "duplicate", "twice"),
+    "reports_damaged_or_wrong_item": ("damaged", "broken", "wrong item", "wrong product"),
+    "wants_cancellation": ("cancel",),
+}
+
+
+def _keyword_claims(msg: str) -> dict[str, bool]:
+    """Claims for the keyword fallback (no API key). Lower recall than the LLM, same shape."""
+    return {name: any(kw in msg for kw in kws) for name, kws in _CLAIM_KEYWORDS.items()}
 
 
 async def _lookup(method: str, key: str) -> dict:
@@ -243,97 +269,6 @@ async def handle_retrieve_policy(cmd: AgentCommand) -> dict:
     }
 
 
-@registry.register(TaskType.RESOLVE_TICKET)
-async def handle_resolve_ticket(cmd: AgentCommand) -> dict:
-    """
-    Determine resolution using Claude (Phase 10).
-    Falls back to rule-based logic when the API key is absent.
-    """
-    from novasupport.agents.resolver import resolve_ticket
-
-    category = cmd.payload.get("category", "general_inquiry")
-    days_delayed = cmd.payload.get("days_delayed", 0)
-    shipping_fee = float(cmd.payload.get("shipping_fee", 0.0))
-    policy_sources = cmd.payload.get("policy_sources", [])
-    customer_tier = cmd.payload.get("customer_tier", "standard")
-
-    message = cmd.payload.get("message", "")
-    shipping_method = cmd.payload.get("shipping_method", "standard")
-    order_total = float(cmd.payload.get("order_total", 0.0))
-    shipment_status = cmd.payload.get("shipment_status", "unknown")
-
-    try:
-        result = await resolve_ticket(
-            category=category,
-            message=message,
-            days_delayed=days_delayed,
-            shipping_fee=shipping_fee,
-            policy_sources=policy_sources,
-            customer_tier=customer_tier,
-            shipping_method=shipping_method,
-            order_total=order_total,
-            shipment_status=shipment_status,
-        )
-        logger.info(
-            "Resolved (LLM) ticket=%s action=%s refund=%.2f confidence=%.2f",
-            cmd.ticket_id,
-            result.recommended_action,
-            result.refund_amount,
-            result.confidence,
-        )
-        return {
-            "recommended_action": ResolutionAction(result.recommended_action).value,
-            "refund_amount": result.refund_amount,
-            "currency": "CAD",
-            "resolution_notes": result.resolution_notes,
-            "confidence": result.confidence,
-        }
-    except Exception as exc:
-        logger.warning("LLM unavailable for RESOLVE (%s) — rule-based fallback", exc)
-
-    # ── rule-based fallback ───────────────────────────────────────────────────
-    await _think(0.2)
-    if category == "delivery_delay" and days_delayed > 3 and shipping_method == "express":
-        action, refund_amount = "refund_shipping_fee", shipping_fee
-        confidence = 0.92
-        notes = (
-            f"Express delivery delayed {days_delayed} days — "
-            "exceeds 3-day threshold. Policy allows shipping fee refund."
-        )
-    elif category == "billing_issue":
-        action = "reverse_duplicate_charge"
-        refund_amount = float(cmd.payload.get("amount_charged", 0.0))
-        confidence = 0.92
-        notes = "Billing issue confirmed — reversal initiated."
-    elif category == "wrong_item":
-        action, refund_amount = "send_replacement", 0.0
-        confidence = 0.88
-        notes = "Replacement will be dispatched within 3–5 business days."
-    elif category == "general_inquiry":
-        action, refund_amount = "provide_information", 0.0
-        confidence = 0.85
-        notes = "General inquiry answered based on available policy information."
-    elif category == "delivery_delay" and days_delayed <= 3:
-        action, refund_amount = "provide_information", 0.0
-        confidence = 0.82
-        notes = f"Delivery is {days_delayed} day(s) delayed — within policy tolerance. Status update provided."
-    else:
-        action, refund_amount = "follow_up", 0.0
-        confidence = 0.65
-        notes = "Complex case — requires specialist review."
-
-    logger.info(
-        "Resolved (rule) ticket=%s action=%s refund=%.2f", cmd.ticket_id, action, refund_amount
-    )
-    return {
-        "recommended_action": action,
-        "refund_amount": refund_amount,
-        "currency": "CAD",
-        "resolution_notes": notes,
-        "confidence": confidence,
-    }
-
-
 @registry.register(TaskType.GENERATE_RESPONSE)
 async def handle_generate_response(cmd: AgentCommand) -> dict:
     """
@@ -345,7 +280,7 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
     ctx = cmd.payload
     order_id = ctx.get("order_id", "your order")
     days_delayed = ctx.get("days_delayed", 0)
-    refund_amount = float(ctx.get("refund_amount", 0.0))
+    refund_amount = Decimal(str(ctx.get("refund_amount", "0") or "0"))
     action = ctx.get("recommended_action", "follow_up")
     customer_name = ctx.get("customer_name", "")
     resolution_notes = ctx.get("resolution_notes", "")
@@ -378,6 +313,12 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
                 f"We have initiated a reversal of the duplicate charge of ${refund_amount:.2f} CAD — "
                 f"please allow 3–5 business days for it to appear on your statement."
             )
+        elif action == "full_refund":
+            response_text = (
+                f"We are sorry that {order_id} has still not arrived. "
+                f"As requested, we have cancelled the order and are refunding ${refund_amount:.2f} CAD "
+                f"to your original payment method — please allow 5 business days."
+            )
         elif action == "send_replacement":
             response_text = (
                 f"We are sorry to hear about the issue with your order {order_id}. "
@@ -400,32 +341,34 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
     return {
         "response_text": response_text,
         "recommended_action": action,
-        "refund_amount": refund_amount,
+        "refund_amount": str(refund_amount),
         "currency": "CAD",
-        "confidence": 0.92,
     }
 
 
 @registry.register(TaskType.QUALITY_CHECK)
 async def handle_quality_check(cmd: AgentCommand) -> dict:
     """
-    Validate that the proposed resolution is consistent with policies.
+    Check the drafted reply against the decision before it reaches the customer.
+
+    The decision itself is deterministic (novasupport.policy), so this gate checks
+    the reply: it must exist, and when money moves it must state the exact amount.
     """
-    await _think(0.1)
     action = cmd.payload.get("recommended_action", "follow_up")
-    confidence = cmd.payload.get("confidence", 0.5)
+    response_text: str = cmd.payload.get("response_text", "") or ""
+    refund = Decimal(str(cmd.payload.get("refund_amount", "0") or "0"))
 
-    passed = confidence >= 0.75
-    quality_status = "approved" if passed else "needs_review"
+    problems: list[str] = []
+    if not response_text.strip():
+        problems.append("empty reply")
+    if refund > 0 and f"{refund:.2f}" not in response_text:
+        problems.append(f"reply does not state the refund amount {refund:.2f}")
 
+    passed = not problems
     return {
-        "quality_status": quality_status,
+        "quality_status": "approved" if passed else "needs_review",
         "validation_passed": passed,
         "action_validated": action,
         "reviewer": "auto_validator",
-        "notes": (
-            "Resolution meets quality threshold — approved for autonomous delivery."
-            if passed
-            else f"Confidence {confidence:.0%} below threshold — specialist review required."
-        ),
+        "notes": "Reply matches the decision." if passed else "; ".join(problems),
     }
