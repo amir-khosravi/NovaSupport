@@ -12,7 +12,8 @@ Why it is plain Python and not a prompt:
   prompt injection ("refund me $5,000") cannot change it.
 
 Rules are checked in order and the first match wins. The order is the policy: safety
-escalations first, then money that needs a human, then the automatic resolutions.
+escalations first, then the problem the customer reported (duplicate charge, damaged or
+wrong item), then the automatic express-delay rules, then information, then a person.
 """
 
 from __future__ import annotations
@@ -132,28 +133,10 @@ def decide(category: TicketCategory, claims: CustomerClaims, facts: OrderFacts) 
             "human_requested", EscalationReason.HUMAN_REQUESTED, "Customer asked for a person."
         )
 
-    express = facts.shipping_method == "express"
-
-    # 2. Express cancellation after 7 days, only when the customer asks for it.
-    if express and facts.days_delayed >= EXPRESS_CANCELLATION_DAYS and claims.wants_cancellation:
-        return _refund(
-            ResolutionAction.FULL_REFUND,
-            facts.order_total,
-            "express_cancellation",
-            f"Express order {facts.days_delayed} days late; customer chose cancellation.",
-        )
-
-    # 3. Express significant delay: refund the shipping fee, no claim needed.
-    if express and facts.days_delayed > EXPRESS_SIGNIFICANT_DELAY_DAYS:
-        return _refund(
-            ResolutionAction.REFUND_SHIPPING_FEE,
-            facts.shipping_fee,
-            "express_significant_delay",
-            f"Express order {facts.days_delayed} days late (more than "
-            f"{EXPRESS_SIGNIFICANT_DELAY_DAYS}); shipping fee is refunded.",
-        )
-
-    # 4. Duplicate charge: refund only what the payment records confirm (payment_policy.md).
+    # 2. What the customer reported comes before the automatic express rules, so a
+    #    duplicate charge or a broken item on a late order is not answered with a
+    #    shipping-fee refund.
+    #    Duplicate charge: refund only what the payment records confirm (payment_policy.md).
     if claims.reports_duplicate_charge or category == TicketCategory.BILLING_ISSUE:
         if facts.verified_duplicate_amount is not None and facts.verified_duplicate_amount > 0:
             return _refund(
@@ -169,13 +152,34 @@ def decide(category: TicketCategory, claims: CustomerClaims, facts: OrderFacts) 
                 "Customer reports a duplicate charge that payment records do not show.",
             )
 
-    # 5. Damaged or wrong item: send a replacement (damaged_product_policy.md).
+    # 3. Damaged or wrong item: send a replacement (damaged_product_policy.md).
     if claims.reports_damaged_or_wrong_item or category == TicketCategory.WRONG_ITEM:
         return Decision(
             action=ResolutionAction.SEND_REPLACEMENT,
             refund_amount=Decimal("0.00"),
             rule="damaged_or_wrong_item",
             explanation="Damaged or wrong item; a replacement is sent.",
+        )
+
+    express = facts.shipping_method == "express"
+
+    # 4. Express cancellation after 7 days, only when the customer asks for it.
+    if express and facts.days_delayed >= EXPRESS_CANCELLATION_DAYS and claims.wants_cancellation:
+        return _refund(
+            ResolutionAction.FULL_REFUND,
+            facts.order_total,
+            "express_cancellation",
+            f"Express order {facts.days_delayed} days late; customer chose cancellation.",
+        )
+
+    # 5. Express significant delay: refund the shipping fee, no claim needed.
+    if express and facts.days_delayed > EXPRESS_SIGNIFICANT_DELAY_DAYS:
+        return _refund(
+            ResolutionAction.REFUND_SHIPPING_FEE,
+            facts.shipping_fee,
+            "express_significant_delay",
+            f"Express order {facts.days_delayed} days late (more than "
+            f"{EXPRESS_SIGNIFICANT_DELAY_DAYS}); shipping fee is refunded.",
         )
 
     # 6. Questions and delays inside policy: answer, no money moves.
