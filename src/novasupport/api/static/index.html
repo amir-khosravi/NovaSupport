@@ -497,10 +497,11 @@
       case 'resolve':
         addStepCard(label, [
           { label: 'Decision',    value: formatAction(data.action), color: 'green' },
-          data.refund_amount > 0
-            ? { label: 'Refund', value: `$${data.refund_amount.toFixed(2)}`, color: 'yellow' }
+          Number(data.refund_amount) > 0
+            ? { label: 'Refund', value: `$${data.refund_amount}`, color: 'yellow' }
             : null,
-          { label: 'Confidence', value: `${(data.confidence * 100).toFixed(0)}%`, color: data.confidence > 0.8 ? 'green' : '' },
+          { label: 'Rule', value: data.rule },
+          data.escalation ? { label: 'Escalation', value: data.escalation, color: 'red' } : null,
         ]);
         break;
 
