@@ -85,6 +85,33 @@ class TestDuplicateCharge:
         assert d.escalation == EscalationReason.POLICY_DOES_NOT_COVER
 
 
+class TestCustomerComplaintComesFirst:
+    """The automatic express-delay refund must not replace the problem the customer reported."""
+
+    def test_duplicate_charge_on_a_late_express_order_is_reversed(self) -> None:
+        facts = OrderFacts(
+            shipping_method="express",
+            days_delayed=EXPRESS_SIGNIFICANT_DELAY_DAYS + 5,
+            shipping_fee=Decimal("12.99"),
+            verified_duplicate_amount=Decimal("142.97"),
+        )
+        claims = CustomerClaims(reports_duplicate_charge=True)
+        d = decide(TicketCategory.BILLING_ISSUE, claims, facts)
+        assert d.action == ResolutionAction.REVERSE_DUPLICATE_CHARGE
+        assert d.refund_amount == Decimal("142.97")
+
+    def test_damaged_item_on_a_late_express_order_gets_a_replacement(self) -> None:
+        claims = CustomerClaims(reports_damaged_or_wrong_item=True)
+        d = decide(TicketCategory.WRONG_ITEM, claims, express(EXPRESS_SIGNIFICANT_DELAY_DAYS + 5))
+        assert d.action == ResolutionAction.SEND_REPLACEMENT
+
+    def test_a_late_express_order_with_no_other_complaint_still_refunds_shipping(self) -> None:
+        d = decide(
+            TicketCategory.DELIVERY_DELAY, NO_CLAIMS, express(EXPRESS_SIGNIFICANT_DELAY_DAYS + 5)
+        )
+        assert d.action == ResolutionAction.REFUND_SHIPPING_FEE
+
+
 class TestRefundLimit:
     def test_refund_over_limit_escalates_instead_of_paying(self) -> None:
         claims = CustomerClaims(wants_cancellation=True)

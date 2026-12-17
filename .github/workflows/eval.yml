@@ -128,7 +128,7 @@ jobs:
 
       - name: Run the evaluation
         if: steps.key.outputs.present == 'true'
-        run: uv run pytest tests/evaluation/test_quality.py -m evaluation -v
+        run: uv run pytest tests/evaluation/test_quality.py -m evaluation -v -s
 
       - name: Write the results to the job summary
         if: always() && steps.key.outputs.present == 'true'

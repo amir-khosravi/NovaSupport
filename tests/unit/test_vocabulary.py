@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from novasupport.agents.resolver import ResolverResult
 from novasupport.agents.triage import TriageResult
 from novasupport.evaluation.dataset import EVAL_DATASET
 from novasupport.rag.retriever import CATEGORY_QUERIES
@@ -33,8 +32,16 @@ def test_llm_triage_uses_the_shared_categories() -> None:
     assert _schema_enum(TriageResult, "category") == CATEGORIES
 
 
-def test_llm_resolver_uses_the_shared_actions() -> None:
-    assert _schema_enum(ResolverResult, "recommended_action") == ACTIONS
+@pytest.mark.parametrize("category", list(TicketCategory))
+@pytest.mark.parametrize("days", [0, 4, 8])
+def test_policy_engine_only_returns_shared_actions(category, days) -> None:
+    from decimal import Decimal
+
+    from novasupport.policy import CustomerClaims, OrderFacts, decide
+
+    facts = OrderFacts(shipping_method="express", days_delayed=days, shipping_fee=Decimal("9"))
+    decision = decide(category, CustomerClaims(wants_cancellation=True), facts)
+    assert decision.action in set(ResolutionAction)
 
 
 def test_every_category_has_a_retrieval_query() -> None:
@@ -44,7 +51,8 @@ def test_every_category_has_a_retrieval_query() -> None:
 @pytest.mark.parametrize("case", EVAL_DATASET, ids=lambda c: c.case_id)
 def test_eval_cases_use_the_shared_vocabulary(case) -> None:
     assert case.expected_category in CATEGORIES
-    assert case.expected_action in ACTIONS
+    # "escalated" is the workflow's outcome when a person must take the ticket.
+    assert case.expected_action in ACTIONS | {"escalated"}
 
 
 @pytest.mark.parametrize(
