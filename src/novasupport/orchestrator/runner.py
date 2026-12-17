@@ -217,11 +217,11 @@ class OrchestratorRunner:
             final_state = await workflow.ainvoke(initial_state, config=config)
 
             logger.info(
-                "Workflow END    wf=%s  ticket=%s  action=%s  refund=%.2f CAD  quality=%s",
+                "Workflow END    wf=%s  ticket=%s  action=%s  refund=%s  quality=%s",
                 ticket.workflow_id,
                 ticket.ticket_id,
                 final_state.get("final_action", "unknown"),
-                final_state.get("refund_amount", 0.0),
+                final_state.get("refund_amount", "0"),
                 final_state.get("quality_status", "unknown"),
             )
 
