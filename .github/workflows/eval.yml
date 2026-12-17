@@ -74,8 +74,6 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.key.outputs.present == 'true'
 
-
-        if: steps.key.outputs.present == 'true'
       # Service containers cannot take a start command, so Redpanda runs here.
       - name: Start Redpanda
         if: steps.key.outputs.present == 'true'
