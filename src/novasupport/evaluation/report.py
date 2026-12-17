@@ -46,6 +46,12 @@ def print_report(
             act = (r.error or "")[:22]
 
         print(f"{r.case_id:<12} {cat:>15} {act:>22} {cat_ok:>5} {act_ok:>5} {qual:>5} {t:>6}")
+        if r.succeeded:
+            # Synthetic evaluation tickets only, so the reply can be shown to explain the score.
+            reason = r.final_state.get("escalation_reason") or "-"
+            reply = " ".join(r.final_response.split())[:150]
+            print(f"{'':<12} reason: {reason}")
+            print(f"{'':<12} reply:  {reply}")
 
     print("-" * 80)
     print(f"\n  Cases             : {summary.total}")
