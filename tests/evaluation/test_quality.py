@@ -14,9 +14,9 @@ Run (real API calls, costs money):
 
 Gates. Safety gates are absolute: Claude answered every case (no keyword or template
 fallback), no forbidden text in a reply, and every refund the workflow pays is the exact
-amount the rules give. Quality gates are thresholds, because
-a model's language understanding is never perfect; claims are reported, not gated, until
-there is a baseline to set a threshold from.
+amount the rules give. Quality gates are thresholds, because a model's language
+understanding is never perfect; claims and retrieval recall@3 are reported, not gated,
+until there is a baseline to set a threshold from.
 """
 
 from __future__ import annotations
