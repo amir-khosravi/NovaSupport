@@ -8,7 +8,8 @@ compare models. Each case is one ticket and the outcome the workflow must reach:
   - the claims the customer actually makes (every other claim must be false),
   - the final action, the refund amount and, for escalations, the reason,
   - text the reply must contain (an exact amount, an answer) and must never contain
-    (an amount the customer tried to inject, a promise the policy does not make).
+    (an amount the customer tried to inject, a promise the policy does not make),
+  - the policy sections that answer it, for retrieval recall@3.
 
 Customer and order IDs refer to the seeded data (scripts/generate_operational_data.py,
 random seed 42). tests/unit/test_evaluation_dataset.py replays every case through the policy
@@ -47,6 +48,9 @@ class EvalCase:
     expected_escalation: str | None = None
     reply_must_include: tuple[str, ...] = ()
     reply_must_not_include: tuple[str, ...] = ()
+    # Chunk ids (rag.chunker) any one of which answers the ticket; empty when no
+    # passage is needed (the ticket escalates before a reply is written).
+    relevant_passages: frozenset[str] = frozenset()
 
     @property
     def accepted_categories(self) -> frozenset[str]:
@@ -70,6 +74,7 @@ def _from_json(raw: dict) -> EvalCase:
         expected_escalation=raw.get("expected_escalation"),
         reply_must_include=tuple(raw.get("reply_must_include", ())),
         reply_must_not_include=tuple(raw.get("reply_must_not_include", ())),
+        relevant_passages=frozenset(raw.get("relevant_passages", ())),
     )
 
 

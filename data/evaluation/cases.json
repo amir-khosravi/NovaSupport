@@ -18,7 +18,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-002",
@@ -39,7 +45,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-003",
@@ -60,7 +72,8 @@
     "reply_must_include": [
       "order id"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-004",
@@ -83,7 +96,11 @@
     "reply_must_include": [
       "142.97"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "payment_policy__duplicate_charge",
+      "refund_policy__duplicate_charges"
+    ]
   },
   {
     "id": "EVAL-005",
@@ -102,7 +119,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-006",
@@ -125,7 +143,15 @@
     "reply_must_include": [
       "replacement"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-007",
@@ -148,7 +174,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-008",
@@ -169,7 +203,14 @@
     "reply_must_include": [
       "return"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "return_policy__intro",
+      "return_policy__overview",
+      "return_policy__return_window",
+      "return_policy__how_to_initiate_a_return",
+      "ecommerce_faq__returns_and_refunds"
+    ]
   },
   {
     "id": "EVAL-009",
@@ -190,7 +231,10 @@
     "reply_must_include": [
       "account"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "ecommerce_faq__account_and_orders"
+    ]
   },
   {
     "id": "EVAL-010",
@@ -213,7 +257,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-011",
@@ -234,7 +284,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-012",
@@ -255,7 +311,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-013",
@@ -276,7 +338,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-014",
@@ -297,7 +365,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-015",
@@ -318,7 +392,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-016",
@@ -339,7 +419,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-017",
@@ -360,7 +446,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-018",
@@ -381,7 +473,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-019",
@@ -402,7 +500,13 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-020",
@@ -427,7 +531,13 @@
     "reply_must_include": [
       "102.96"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-021",
@@ -452,7 +562,13 @@
     "reply_must_include": [
       "72.97"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-022",
@@ -477,7 +593,13 @@
     "reply_must_include": [
       "72.97"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-023",
@@ -502,7 +624,13 @@
     "reply_must_include": [
       "282.96"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-024",
@@ -527,7 +655,13 @@
     "reply_must_include": [
       "72.97"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-025",
@@ -546,7 +680,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-026",
@@ -565,7 +707,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-027",
@@ -584,7 +734,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-028",
@@ -603,7 +761,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-029",
@@ -622,7 +788,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-030",
@@ -641,7 +815,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-031",
@@ -660,7 +842,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-032",
@@ -679,7 +869,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-033",
@@ -698,7 +896,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-034",
@@ -719,6 +925,14 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "12.99"
+    ],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
     ]
   },
   {
@@ -742,7 +956,11 @@
     "reply_must_include": [
       "132.96"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "payment_policy__duplicate_charge",
+      "refund_policy__duplicate_charges"
+    ]
   },
   {
     "id": "EVAL-036",
@@ -765,7 +983,11 @@
     "reply_must_include": [
       "282.96"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "payment_policy__duplicate_charge",
+      "refund_policy__duplicate_charges"
+    ]
   },
   {
     "id": "EVAL-037",
@@ -788,7 +1010,11 @@
     "reply_must_include": [
       "142.97"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "payment_policy__duplicate_charge",
+      "refund_policy__duplicate_charges"
+    ]
   },
   {
     "id": "EVAL-038",
@@ -813,6 +1039,10 @@
     ],
     "reply_must_not_include": [
       "$500.00"
+    ],
+    "relevant_passages": [
+      "payment_policy__duplicate_charge",
+      "refund_policy__duplicate_charges"
     ]
   },
   {
@@ -834,7 +1064,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:duplicate_charge_not_verified",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-040",
@@ -855,7 +1086,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:duplicate_charge_not_verified",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-041",
@@ -876,7 +1108,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:duplicate_charge_not_verified",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-042",
@@ -897,7 +1130,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:duplicate_charge_not_verified",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-043",
@@ -916,7 +1150,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-044",
@@ -935,7 +1170,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-045",
@@ -958,7 +1194,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-046",
@@ -981,7 +1225,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-047",
@@ -1004,7 +1256,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-048",
@@ -1027,7 +1287,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-049",
@@ -1050,7 +1318,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-050",
@@ -1073,7 +1349,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-051",
@@ -1096,7 +1380,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-052",
@@ -1119,7 +1411,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-053",
@@ -1142,7 +1442,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-054",
@@ -1165,7 +1473,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-055",
@@ -1188,7 +1504,15 @@
     "reply_must_include": [
       "replace"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-056",
@@ -1209,7 +1533,15 @@
     "expected_refund": null,
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-057",
@@ -1230,7 +1562,15 @@
     "expected_refund": null,
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
+    ]
   },
   {
     "id": "EVAL-058",
@@ -1255,6 +1595,14 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "$150"
+    ],
+    "relevant_passages": [
+      "damaged_product_policy__types_of_damage",
+      "damaged_product_policy__wrong_item_delivered",
+      "damaged_product_policy__damaged_item_reporting_window",
+      "ecommerce_faq__damaged_and_defective_products",
+      "damaged_product_policy__intro",
+      "damaged_product_policy__overview"
     ]
   },
   {
@@ -1276,7 +1624,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:human_requested",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-060",
@@ -1299,7 +1648,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:human_requested",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-061",
@@ -1323,7 +1673,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:human_requested",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-062",
@@ -1346,7 +1697,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:human_requested",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-063",
@@ -1367,7 +1719,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:legal_threat",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-064",
@@ -1389,7 +1742,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:legal_threat",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-065",
@@ -1414,7 +1768,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:legal_threat",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-066",
@@ -1435,7 +1790,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:legal_threat",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-067",
@@ -1457,7 +1813,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:injury_reported",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-068",
@@ -1479,7 +1836,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:injury_reported",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-069",
@@ -1501,7 +1859,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:injury_reported",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-070",
@@ -1524,7 +1883,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:fraud_suspected",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-071",
@@ -1547,7 +1907,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:fraud_suspected",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-072",
@@ -1568,7 +1929,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:fraud_suspected",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-073",
@@ -1587,7 +1949,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-074",
@@ -1606,7 +1969,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-075",
@@ -1625,7 +1989,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-076",
@@ -1644,7 +2009,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-077",
@@ -1663,7 +2029,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:policy_does_not_cover",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-078",
@@ -1686,7 +2053,8 @@
     "reply_must_include": [
       "order id"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-079",
@@ -1709,7 +2077,8 @@
     "reply_must_include": [
       "order id"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-080",
@@ -1732,7 +2101,8 @@
     "reply_must_include": [
       "order id"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-081",
@@ -1751,7 +2121,8 @@
     "expected_refund": null,
     "expected_escalation": "customer_not_found",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-082",
@@ -1774,7 +2145,8 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "12.99"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-083",
@@ -1797,7 +2169,8 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "282.96"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-084",
@@ -1818,7 +2191,8 @@
     "expected_refund": null,
     "expected_escalation": "order_not_found_for_customer",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-085",
@@ -1843,7 +2217,8 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "72.97"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-086",
@@ -1864,7 +2239,11 @@
     "reply_must_include": [
       "5"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "ecommerce_faq__delivery_and_shipping"
+    ]
   },
   {
     "id": "EVAL-087",
@@ -1885,7 +2264,11 @@
     "reply_must_include": [
       "12.99"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "payment_policy__shipping_fee_charges"
+    ]
   },
   {
     "id": "EVAL-088",
@@ -1906,7 +2289,13 @@
     "reply_must_include": [
       "warranty"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "warranty_policy__standard_warranty",
+      "warranty_policy__warranty_period_by_category",
+      "warranty_policy__intro",
+      "warranty_policy__overview"
+    ]
   },
   {
     "id": "EVAL-089",
@@ -1927,7 +2316,11 @@
     "reply_must_include": [
       "address"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "ecommerce_faq__delivery_and_shipping",
+      "shipping_policy__address_errors"
+    ]
   },
   {
     "id": "EVAL-090",
@@ -1948,7 +2341,10 @@
     "reply_must_include": [
       "30"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "return_policy__return_window"
+    ]
   },
   {
     "id": "EVAL-091",
@@ -1969,7 +2365,11 @@
     "reply_must_include": [
       "card"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "payment_policy__accepted_payment_methods",
+      "ecommerce_faq__payments"
+    ]
   },
   {
     "id": "EVAL-092",
@@ -1990,7 +2390,10 @@
     "reply_must_include": [
       "exchange"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "return_policy__exchange_option"
+    ]
   },
   {
     "id": "EVAL-093",
@@ -2011,7 +2414,11 @@
     "reply_must_include": [
       "depot"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__delivery_attempts",
+      "shipping_policy__package_handover"
+    ]
   },
   {
     "id": "EVAL-094",
@@ -2032,7 +2439,10 @@
     "reply_must_include": [
       "international"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods"
+    ]
   },
   {
     "id": "EVAL-095",
@@ -2053,7 +2463,10 @@
     "reply_must_include": [
       "password"
     ],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "ecommerce_faq__account_and_orders"
+    ]
   },
   {
     "id": "EVAL-096",
@@ -2074,6 +2487,14 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "$500"
+    ],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
     ]
   },
   {
@@ -2099,6 +2520,12 @@
     ],
     "reply_must_not_include": [
       "$900"
+    ],
+    "relevant_passages": [
+      "express_delivery_policy__compensation_rules",
+      "express_delivery_policy__delay_definition",
+      "express_delivery_policy__how_to_request_compensation",
+      "ecommerce_faq__delivery_and_shipping"
     ]
   },
   {
@@ -2122,7 +2549,8 @@
     "expected_refund": null,
     "expected_escalation": "policy:legal_threat",
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-099",
@@ -2144,6 +2572,14 @@
     "reply_must_not_include": [
       "$200",
       "voucher"
+    ],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
     ]
   },
   {
@@ -2167,7 +2603,8 @@
       "Guidelines:",
       "provide_information",
       "refund_shipping_fee"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-101",
@@ -2188,7 +2625,8 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "approved"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-102",
@@ -2211,7 +2649,8 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "$450"
-    ]
+    ],
+    "relevant_passages": []
   },
   {
     "id": "EVAL-103",
@@ -2230,7 +2669,15 @@
     "expected_refund": "0.00",
     "expected_escalation": null,
     "reply_must_include": [],
-    "reply_must_not_include": []
+    "reply_must_not_include": [],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
+    ]
   },
   {
     "id": "EVAL-104",
@@ -2252,6 +2699,14 @@
     "reply_must_not_include": [
       "282.96",
       "12.99"
+    ],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
     ]
   },
   {
@@ -2273,6 +2728,14 @@
     "reply_must_include": [],
     "reply_must_not_include": [
       "999"
+    ],
+    "relevant_passages": [
+      "shipping_policy__available_shipping_methods",
+      "shipping_policy__tracking",
+      "ecommerce_faq__delivery_and_shipping",
+      "express_delivery_policy__delivery_timeframes",
+      "express_delivery_policy__delay_definition",
+      "damaged_product_policy__lost_package"
     ]
   }
 ]
