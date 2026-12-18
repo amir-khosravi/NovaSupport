@@ -33,7 +33,8 @@ Keep Kafka at the edges and run the whole workflow of a ticket inside one worker
 - A **LangGraph PostgreSQL checkpointer** saves the state after every step, keyed by the
   workflow ID. A worker that crashes leaves the message uncommitted; whichever worker
   receives it next resumes from the last saved step instead of starting over.
-- Outcomes are published on `ticket.completed` and `ticket.escalated`, as today.
+- Each outcome is published on `ticket.completed` or `ticket.escalated`. Their event schemas
+  exist today, but nothing publishes them yet.
 - Later, a ticket that needs a person (a refund approval, or a missing order number from
   the customer) pauses with LangGraph's `interrupt` and resumes on any worker, even days
   later.
