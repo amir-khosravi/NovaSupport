@@ -233,9 +233,19 @@ jobs:
           sleep 5
           curl -fsS http://localhost:8000/health
           curl -fsS http://localhost:8000/health/ready
-          curl -fsS -X POST http://localhost:8000/api/v1/tickets \
+          ticket_id=$(curl -fsS -X POST http://localhost:8000/api/v1/tickets \
             -H 'Content-Type: application/json' \
-            -d '{"customer_id":"C-0020","order_id":"ORD-0001","message":"My express order is late"}'
+            -d '{"customer_id":"C-0020","order_id":"ORD-0001","message":"My express order is late"}' \
+            | jq -r .ticket_id)
+          # A ticket worker must take the ticket to a terminal state (no API key here,
+          # so the rule-based fallbacks answer).
+          for i in $(seq 1 60); do
+            status=$(curl -fsS "http://localhost:8000/api/v1/tickets/$ticket_id/status" | jq -r .status || true)
+            echo "attempt $i: $status"
+            case "$status" in completed|escalated|failed) exit 0 ;; esac
+            sleep 3
+          done
+          echo "ticket $ticket_id did not reach a terminal state"; exit 1
 
       - name: Show cluster state on failure
         if: failure()
