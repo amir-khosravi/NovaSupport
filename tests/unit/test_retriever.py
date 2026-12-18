@@ -67,4 +67,5 @@ def test_each_chunk_is_embedded_with_its_document_title() -> None:
     window = next(c for c in chunks if c["chunk_id"] == "return_policy__return_window")
     text = embedding_text(window)
     assert text.startswith("Return Policy\n\n")
-    assert "Clothing and Footwear" in text
+    assert "Clothing and Footwear: 30 days from delivery" in text
+    assert "|" not in text

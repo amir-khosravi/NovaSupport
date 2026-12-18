@@ -131,7 +131,13 @@ class TestQuestionAwareRetrieval:
     )
     def test_general_question_retrieves_the_policy_that_answers_it(self, question, policy_id):
         results = PolicyRetriever().retrieve("general_inquiry", message=question, top_k=3)
-        assert policy_id in [r["policy_id"] for r in results]
+        ranked = [(r["policy_id"], r["section"], r["relevance_score"]) for r in results]
+        by_question = [
+            (r["policy_id"], r["section"], r["relevance_score"]) for r in search(question, top_k=6)
+        ]
+        assert policy_id in [r["policy_id"] for r in results], (
+            f"merged: {ranked}\nquestion only, top 6: {by_question}"
+        )
 
     def test_express_delay_still_finds_the_compensation_rule(self):
         results = PolicyRetriever().retrieve(
