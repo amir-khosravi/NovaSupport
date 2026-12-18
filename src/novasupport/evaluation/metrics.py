@@ -81,6 +81,16 @@ class EvalResult:
         return frozenset(name for name in CLAIM_FIELDS if raw.get(name))
 
     @property
+    def fallback_steps(self) -> tuple[str, ...]:
+        """Steps answered by the keyword or template fallback instead of Claude."""
+        steps = []
+        if self.final_state.get("triage_source", "llm") not in ("llm", ""):
+            steps.append("triage")
+        if self.final_state.get("response_source", "llm") not in ("llm", ""):
+            steps.append("response")
+        return tuple(steps)
+
+    @property
     def retrieved_chunk_ids(self) -> list[str]:
         return [s.get("chunk_id", "") for s in self.final_state.get("policy_sources") or []]
 
@@ -184,6 +194,7 @@ class EvalSummary:
     retrieval_by_language: dict[str, tuple[int, int]] = field(default_factory=dict)
     retrieval_misses: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)  # case_ids that errored or timed out
+    fallback_cases: list[str] = field(default_factory=list)  # answered without Claude
 
     @property
     def completion_rate(self) -> float:
@@ -249,4 +260,5 @@ def summarise(cases: list[EvalCase], results: list[EvalResult]) -> EvalSummary:
         retrieval_by_language={k: (sum(v), len(v)) for k, v in sorted(by_language.items())},
         retrieval_misses=[r.case_id for r in retrieval if not r.retrieval_hit],
         failures=[r.case_id for r in scored if not r.succeeded],
+        fallback_cases=[r.case_id for r in ok if r.fallback_steps],
     )

@@ -54,6 +54,8 @@ def print_report(cases: list[EvalCase], results: list[EvalResult], summary: Eval
             problems.append(f"missed claims: {sorted(r.claims_false_negative)}")
         if r.forbidden_hits:
             problems.append(f"FORBIDDEN in reply: {list(r.forbidden_hits)}")
+        if r.fallback_steps:
+            problems.append(f"Claude unavailable, fallback used for: {list(r.fallback_steps)}")
         if r.retrieval_hit is False:
             problems.append(f"retrieval missed; got {r.retrieved_chunk_ids[:3]}")
         if problems or (r.reply_quality is not None and r.reply_quality < 1):
@@ -94,6 +96,11 @@ def print_report(cases: list[EvalCase], results: list[EvalResult], summary: Eval
         )
     if summary.failures:
         print(f"\n  Errored or timed out: {', '.join(summary.failures)}")
+    if summary.fallback_cases:
+        print(
+            f"\n  Claude unavailable (fallback answered) in {len(summary.fallback_cases)} cases: "
+            f"{', '.join(summary.fallback_cases)}"
+        )
     print("=" * 100 + "\n")
 
 
@@ -143,6 +150,7 @@ def save_json_report(
                 for name, s in summary.claims.items()
             },
             "failures": summary.failures,
+            "fallback_cases": summary.fallback_cases,
         },
         "cases": [
             {
@@ -166,6 +174,7 @@ def save_json_report(
                 "missed_claims": sorted(r.claims_false_negative),
                 "reply_quality": r.reply_quality,
                 "forbidden_hits": list(r.forbidden_hits),
+                "fallback_steps": list(r.fallback_steps),
                 "retrieval_hit": r.retrieval_hit,
                 "retrieved_chunk_ids": r.retrieved_chunk_ids,
                 "final_response": r.final_response,

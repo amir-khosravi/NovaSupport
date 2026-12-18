@@ -163,6 +163,7 @@ async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
         "requires_order_lookup": requires_order_lookup,
         "requires_policy_retrieval": data.get("requires_policy_retrieval", False),
         "claims": data.get("claims", {}),
+        "triage_source": data.get("source", ""),
         "escalation_reason": escalation_reason,
     }
 
@@ -367,6 +368,7 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
     )
     return {
         "response_text": response_text,
+        "response_source": data.get("source", ""),
     }
 
 
