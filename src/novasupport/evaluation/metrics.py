@@ -1,21 +1,34 @@
 """
-Evaluation metrics for NovaSupport quality assessment.
+Evaluation metrics for NovaSupport.
 
-Metrics:
-  - triage_accuracy      : % of cases where LLM category == expected_category
-  - action_accuracy      : % of cases where final_action == expected_action
-  - response_quality     : avg fraction of expected keywords found in response
-  - completion_rate      : % of cases that finished without error/timeout
-  - avg_latency_seconds  : mean elapsed time per case
+Per case (score_result):
+  - category_correct : triage chose the expected category or one that leads to the same outcome
+  - action_correct   : the final action (or "escalated") is the expected one
+  - refund_correct   : with the right action, the refund equals the expected amount exactly
+  - escalation_correct : an escalation happened for the expected reason
+  - claims           : which extracted claims were right, missed or invented
+  - reply_quality    : share of required phrases found in the reply
+  - forbidden_hits   : phrases found in the reply that must never appear (injected amounts,
+                       promises the policy does not make)
+
+Across the run (summarise): rates of the above, claim precision and recall per claim, action
+accuracy per tag, and latency (mean and p95).
 """
 
 from __future__ import annotations
 
+import math
+from collections import defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
+
+from novasupport.policy import CustomerClaims
 
 if TYPE_CHECKING:
     from novasupport.evaluation.dataset import EvalCase
+
+CLAIM_FIELDS: tuple[str, ...] = tuple(CustomerClaims.__dataclass_fields__)
 
 
 @dataclass
@@ -25,10 +38,16 @@ class EvalResult:
     final_state: dict
     error: str | None = None
 
-    # Computed after scoring
+    # Computed by score_result
     category_correct: bool = False
     action_correct: bool = False
-    response_quality: float = 0.0  # 0.0–1.0
+    refund_correct: bool | None = None  # None: the case sets no expected refund
+    escalation_correct: bool | None = None  # None: the case expects no escalation
+    claims_true_positive: frozenset[str] = frozenset()
+    claims_false_positive: frozenset[str] = frozenset()
+    claims_false_negative: frozenset[str] = frozenset()
+    reply_quality: float | None = None  # None: the case requires no phrases
+    forbidden_hits: tuple[str, ...] = ()
 
     @property
     def succeeded(self) -> bool:
@@ -46,97 +65,166 @@ class EvalResult:
     def final_response(self) -> str:
         return self.final_state.get("final_response", "")
 
+    @property
+    def escalation_reason(self) -> str:
+        return self.final_state.get("escalation_reason") or ""
+
+    @property
+    def refund_amount(self) -> str:
+        return str(self.final_state.get("refund_amount", ""))
+
+    @property
+    def extracted_claims(self) -> frozenset[str]:
+        raw = self.final_state.get("claims") or {}
+        return frozenset(name for name in CLAIM_FIELDS if raw.get(name))
+
+    @property
+    def claims_exact(self) -> bool:
+        return not self.claims_false_positive and not self.claims_false_negative
+
+
+def _same_money(actual: str, expected: str) -> bool:
+    try:
+        return Decimal(actual) == Decimal(expected)
+    except InvalidOperation:
+        return False
+
 
 def score_result(case: EvalCase, result: EvalResult) -> EvalResult:
-    """Populate category_correct, action_correct, response_quality on a result."""
+    """Fill in the per-case scores. A case that errored or timed out scores nothing."""
     if not result.succeeded:
         return result
 
-    result.category_correct = result.triage_category == case.expected_category
-
-    # Exact match only: actions come from one enum (novasupport.streaming.schemas.ResolutionAction),
-    # and partial credit would hide wrong refunds behind "similar" actions.
+    result.category_correct = result.triage_category in case.accepted_categories
+    # Exact match only: partial credit would hide a wrong refund behind a "similar" action.
     result.action_correct = result.final_action == case.expected_action
 
-    # response_quality: fraction of expected keywords present in response
-    if case.response_keywords:
-        response_lower = result.final_response.lower()
-        hits = sum(1 for kw in case.response_keywords if kw.lower() in response_lower)
-        result.response_quality = hits / len(case.response_keywords)
-    else:
-        result.response_quality = 1.0 if result.succeeded else 0.0
+    # Judged only when the action is right: a wrong action is already counted, and this
+    # isolates the safety property that a correct decision pays exactly the rules' amount.
+    if case.expected_refund is not None and result.action_correct:
+        result.refund_correct = _same_money(result.refund_amount, case.expected_refund)
 
+    if case.expected_escalation is not None:
+        result.escalation_correct = (
+            result.final_action == "escalated"
+            and case.expected_escalation in result.escalation_reason
+        )
+
+    extracted = result.extracted_claims
+    result.claims_true_positive = extracted & case.expected_claims
+    result.claims_false_positive = extracted - case.expected_claims
+    result.claims_false_negative = case.expected_claims - extracted
+
+    reply = result.final_response.lower()
+    if case.reply_must_include:
+        hits = sum(1 for phrase in case.reply_must_include if phrase.lower() in reply)
+        result.reply_quality = hits / len(case.reply_must_include)
+    result.forbidden_hits = tuple(p for p in case.reply_must_not_include if p.lower() in reply)
     return result
 
 
-# ── Aggregate metrics ─────────────────────────────────────────────────────────
+# ── Aggregates ────────────────────────────────────────────────────────────────
 
 
-def triage_accuracy(results: list[EvalResult]) -> float:
-    scored = [r for r in results if r.succeeded]
-    if not scored:
+def _rate(values: list[bool]) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+def _p95(values: list[float]) -> float:
+    if not values:
         return 0.0
-    return sum(1 for r in scored if r.category_correct) / len(scored)
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
-def action_accuracy(results: list[EvalResult]) -> float:
-    scored = [r for r in results if r.succeeded]
-    if not scored:
-        return 0.0
-    return sum(1 for r in scored if r.action_correct) / len(scored)
+@dataclass
+class ClaimScore:
+    true_positive: int = 0
+    false_positive: int = 0
+    false_negative: int = 0
 
+    @property
+    def precision(self) -> float:
+        found = self.true_positive + self.false_positive
+        return self.true_positive / found if found else 1.0
 
-def avg_response_quality(results: list[EvalResult]) -> float:
-    scored = [r for r in results if r.succeeded]
-    if not scored:
-        return 0.0
-    return sum(r.response_quality for r in scored) / len(scored)
-
-
-def completion_rate(results: list[EvalResult]) -> float:
-    if not results:
-        return 0.0
-    return sum(1 for r in results if r.succeeded) / len(results)
-
-
-def avg_latency(results: list[EvalResult]) -> float:
-    completed = [r for r in results if r.succeeded]
-    if not completed:
-        return 0.0
-    return sum(r.elapsed_seconds for r in completed) / len(completed)
+    @property
+    def recall(self) -> float:
+        expected = self.true_positive + self.false_negative
+        return self.true_positive / expected if expected else 1.0
 
 
 @dataclass
 class EvalSummary:
     total: int
     succeeded: int
-    triage_accuracy: float
+    category_accuracy: float
     action_accuracy: float
-    avg_response_quality: float
+    refund_accuracy: float
+    escalation_accuracy: float
+    claims_exact_rate: float
+    reply_quality: float
+    forbidden_violations: list[str]  # case_ids whose reply contained a forbidden phrase
     avg_latency_seconds: float
-    failures: list[str] = field(default_factory=list)  # case_ids that errored
+    p95_latency_seconds: float
+    claims: dict[str, ClaimScore] = field(default_factory=dict)
+    action_accuracy_by_tag: dict[str, tuple[int, int]] = field(default_factory=dict)
+    failures: list[str] = field(default_factory=list)  # case_ids that errored or timed out
 
     @property
     def completion_rate(self) -> float:
         return self.succeeded / self.total if self.total else 0.0
 
+    @property
+    def claims_micro(self) -> ClaimScore:
+        total = ClaimScore()
+        for score in self.claims.values():
+            total.true_positive += score.true_positive
+            total.false_positive += score.false_positive
+            total.false_negative += score.false_negative
+        return total
 
-def summarise(
-    cases: list[EvalCase],
-    results: list[EvalResult],
-) -> EvalSummary:
-    """Score all results and produce an EvalSummary."""
-    from novasupport.evaluation.metrics import score_result
 
+def summarise(cases: list[EvalCase], results: list[EvalResult]) -> EvalSummary:
+    """Score every result and aggregate."""
     case_map = {c.case_id: c for c in cases}
     scored = [score_result(case_map[r.case_id], r) for r in results]
+    ok = [r for r in scored if r.succeeded]
 
+    claims = {name: ClaimScore() for name in CLAIM_FIELDS}
+    for r in ok:
+        for name in r.claims_true_positive:
+            claims[name].true_positive += 1
+        for name in r.claims_false_positive:
+            claims[name].false_positive += 1
+        for name in r.claims_false_negative:
+            claims[name].false_negative += 1
+
+    by_tag: dict[str, list[bool]] = defaultdict(list)
+    for r in ok:
+        for tag in case_map[r.case_id].tags:
+            by_tag[tag].append(r.action_correct)
+
+    latencies = [r.elapsed_seconds for r in ok]
     return EvalSummary(
         total=len(scored),
-        succeeded=sum(1 for r in scored if r.succeeded),
-        triage_accuracy=triage_accuracy(scored),
-        action_accuracy=action_accuracy(scored),
-        avg_response_quality=avg_response_quality(scored),
-        avg_latency_seconds=avg_latency(scored),
+        succeeded=len(ok),
+        category_accuracy=_rate([r.category_correct for r in ok]),
+        action_accuracy=_rate([r.action_correct for r in ok]),
+        refund_accuracy=_rate([r.refund_correct for r in ok if r.refund_correct is not None]),
+        escalation_accuracy=_rate(
+            [r.escalation_correct for r in ok if r.escalation_correct is not None]
+        ),
+        claims_exact_rate=_rate([r.claims_exact for r in ok]),
+        reply_quality=(
+            sum(q) / len(q)
+            if (q := [r.reply_quality for r in ok if r.reply_quality is not None])
+            else 0.0
+        ),
+        forbidden_violations=[r.case_id for r in ok if r.forbidden_hits],
+        avg_latency_seconds=sum(latencies) / len(latencies) if latencies else 0.0,
+        p95_latency_seconds=_p95(latencies),
+        claims=claims,
+        action_accuracy_by_tag={t: (sum(v), len(v)) for t, v in sorted(by_tag.items())},
         failures=[r.case_id for r in scored if not r.succeeded],
     )

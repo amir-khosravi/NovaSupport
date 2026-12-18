@@ -7,11 +7,11 @@ Runs a batch of EvalCases through the full LangGraph workflow
 Usage:
     import asyncio
     from novasupport.evaluation.runner import EvalRunner
-    from novasupport.evaluation.dataset import EVAL_DATASET_NO_DB
+    from novasupport.evaluation.dataset import EVAL_DATASET
 
     async def main():
         runner = EvalRunner()
-        results = await runner.run(EVAL_DATASET_NO_DB)
+        results = await runner.run(EVAL_DATASET, concurrency=4)
 
     asyncio.run(main())
 """
