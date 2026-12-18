@@ -79,6 +79,16 @@ class EvalResult:
         return frozenset(name for name in CLAIM_FIELDS if raw.get(name))
 
     @property
+    def fallback_steps(self) -> tuple[str, ...]:
+        """Steps answered by the keyword or template fallback instead of Claude."""
+        steps = []
+        if self.final_state.get("triage_source", "llm") not in ("llm", ""):
+            steps.append("triage")
+        if self.final_state.get("response_source", "llm") not in ("llm", ""):
+            steps.append("response")
+        return tuple(steps)
+
+    @property
     def claims_exact(self) -> bool:
         return not self.claims_false_positive and not self.claims_false_negative
 
@@ -170,6 +180,7 @@ class EvalSummary:
     claims: dict[str, ClaimScore] = field(default_factory=dict)
     action_accuracy_by_tag: dict[str, tuple[int, int]] = field(default_factory=dict)
     failures: list[str] = field(default_factory=list)  # case_ids that errored or timed out
+    fallback_cases: list[str] = field(default_factory=list)  # answered without Claude
 
     @property
     def completion_rate(self) -> float:
@@ -227,4 +238,5 @@ def summarise(cases: list[EvalCase], results: list[EvalResult]) -> EvalSummary:
         claims=claims,
         action_accuracy_by_tag={t: (sum(v), len(v)) for t, v in sorted(by_tag.items())},
         failures=[r.case_id for r in scored if not r.succeeded],
+        fallback_cases=[r.case_id for r in ok if r.fallback_steps],
     )

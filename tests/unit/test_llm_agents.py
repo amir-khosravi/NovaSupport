@@ -64,6 +64,7 @@ class TestTriageHandler:
         assert result["requires_order_lookup"] is True
         assert result["requires_policy_retrieval"] is True
         assert result["language"] == "en"
+        assert result["source"] == "llm"
         mock_fn.assert_called_once()
 
     async def test_general_inquiry_low_priority(self):
@@ -104,6 +105,7 @@ class TestTriageHandler:
         assert result["category"] == "delivery_delay"
         assert result["priority"] == "high"
         assert result["requires_order_lookup"] is True
+        assert result["source"] == "keyword_fallback"
 
     async def test_keyword_fallback_refund_request(self):
         with patch("novasupport.agents.triage.triage_ticket", new_callable=AsyncMock) as mock_fn:
@@ -260,6 +262,7 @@ class TestGenerateResponseHandler:
         assert result["response_text"] == llm_text
         assert "refund" in result["response_text"].lower()
         assert result["recommended_action"] == "refund_shipping_fee"
+        assert result["source"] == "llm"
 
     async def test_reply_gets_the_question_and_the_policy_passages(self):
         """The reply must answer what the customer asked, from the retrieved policy."""
@@ -308,6 +311,7 @@ class TestGenerateResponseHandler:
 
         assert "refund" in result["response_text"].lower()
         assert "ORD-0001" in result["response_text"]
+        assert result["source"] == "template_fallback"
 
     async def test_template_fallback_follow_up(self):
         with patch(

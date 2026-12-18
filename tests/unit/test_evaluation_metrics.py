@@ -77,3 +77,21 @@ def test_summary_aggregates_claims_and_tags() -> None:
     assert summary.claims["wants_cancellation"].true_positive == 1
     assert summary.action_accuracy_by_tag == {"injection": (1, 1)}
     assert summary.forbidden_violations == []
+
+
+def test_a_fallback_answer_is_flagged_not_scored_as_claude() -> None:
+    triage_fell_back = _result(triage_source="keyword_fallback", response_source="llm")
+    reply_fell_back = _result(triage_source="llm", response_source="template_fallback")
+    claude = _result(triage_source="llm", response_source="llm")
+    assert triage_fell_back.fallback_steps == ("triage",)
+    assert reply_fell_back.fallback_steps == ("response",)
+    assert claude.fallback_steps == ()
+
+
+def test_a_state_without_source_fields_is_not_a_fallback() -> None:
+    assert _result().fallback_steps == ()
+
+
+def test_summary_lists_cases_answered_by_a_fallback() -> None:
+    summary = summarise([CASE], [_result(triage_source="keyword_fallback")])
+    assert summary.fallback_cases == ["T-1"]
