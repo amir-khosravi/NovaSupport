@@ -56,3 +56,15 @@ def test_the_customer_message_is_never_logged(caplog) -> None:
         with patch("novasupport.rag.retriever.search", side_effect=_fake_search({})):
             PolicyRetriever().retrieve("general_inquiry", message=secret)
     assert "Elm Street" not in caplog.text
+
+
+def test_each_chunk_is_embedded_with_its_document_title() -> None:
+    from novasupport.config.settings import PROJECT_ROOT
+    from novasupport.rag.chunker import load_all_chunks
+    from novasupport.rag.indexer import embedding_text
+
+    chunks = load_all_chunks(PROJECT_ROOT / "data" / "knowledge")
+    window = next(c for c in chunks if c["chunk_id"] == "return_policy__return_window")
+    text = embedding_text(window)
+    assert text.startswith("Return Policy\n\n")
+    assert "Clothing and Footwear" in text

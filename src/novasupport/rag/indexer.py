@@ -54,6 +54,17 @@ def _recreate_collection(client: QdrantClient) -> None:
     )
 
 
+def embedding_text(chunk: dict) -> str:
+    """
+    The text that is embedded for a chunk: the document title, then the section.
+
+    A section alone can lack the words a customer uses: "Return Window" is a table of
+    product types and days that never says "return policy". Prefixing the document
+    title puts the topic into every chunk's vector. The stored passage stays unchanged.
+    """
+    return f"{chunk['title']}\n\n{chunk['text']}"
+
+
 def index_policies(
     knowledge_dir: Path = KNOWLEDGE_DIR,
     batch_size: int = 32,
@@ -75,7 +86,7 @@ def index_policies(
     )
 
     # Embed in batches
-    texts = [c["text"] for c in chunks]
+    texts = [embedding_text(c) for c in chunks]
     all_vectors: list[list[float]] = []
 
     for start in range(0, len(texts), batch_size):
