@@ -30,190 +30,74 @@ Graph topology (Phase 7: parallel context fetching):
                    │
                   END
 
-Parallelism pattern in fetch_context_node:
-  1. Generate 3 correlation IDs
-  2. Subscribe all 3 Futures BEFORE sending any command
-  3. Fire all 3 commands with asyncio.gather (no inter-send await)
-  4. Await all 3 Futures with asyncio.gather (concurrent wait)
-  Result: total time ≈ max(handler latencies) instead of sum
+fetch_context_node runs its four lookups concurrently, so its latency is the slowest
+lookup, not the sum.
 
 WorkflowContext (passed via LangGraph config["configurable"]["ctx"]) holds:
-  - producer: KafkaEventProducer
-  - result_bus: ResultBus
-  - repo: WorkflowRepository | None  (Phase 12 — None disables DB persistence)
+  - steps: StepRunner, which runs each step over Kafka or in this process
+    (novasupport.orchestrator.steps)
+  - repo: WorkflowRepository | None  (None disables DB persistence)
+  - redis: step-event publisher for the SSE stream (None disables it)
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from novasupport.config.settings import settings
 from novasupport.observability.metrics import inc_workflows_completed, inc_workflows_escalated
 from novasupport.orchestrator.result_bus import ResultBus
 from novasupport.orchestrator.state import WorkflowState
 from novasupport.orchestrator.step_events import emit_step
+from novasupport.orchestrator.steps import (
+    KafkaStepRunner,
+    StepRunner,
+    TaskFailedError,  # noqa: F401  re-exported: callers catch it from here
+)
 from novasupport.persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 from novasupport.policy import CustomerClaims, OrderFacts, decide
 from novasupport.streaming.producer import KafkaEventProducer
-from novasupport.streaming.schemas import (
-    AgentCommand,
-    AgentResult,
-    TaskStatus,
-    TaskType,
-    TicketCategory,
-    new_id,
-)
+from novasupport.streaming.schemas import AgentResult, TaskType, TicketCategory
 
 logger = logging.getLogger(__name__)
-
-COMMAND_TIMEOUT = 30.0  # seconds to wait for a worker result
-
-
-class TaskFailedError(RuntimeError):
-    """A worker reported FAILED for a step; the workflow must not continue on defaults."""
-
-    def __init__(self, result: AgentResult) -> None:
-        super().__init__(f"{result.task_type} failed: {result.error or 'no error message'}")
-        self.result = result
-
-
-def _raise_if_failed(result: AgentResult) -> AgentResult:
-    if result.status == TaskStatus.FAILED.value:
-        raise TaskFailedError(result)
-    return result
-
 
 # ── Dependency container ──────────────────────────────────────────────────────
 
 
 @dataclass
 class WorkflowContext:
-    """Holds shared infrastructure injected into every graph node."""
+    """Holds shared infrastructure injected into every graph node.
 
-    producer: KafkaEventProducer
-    result_bus: ResultBus
+    `steps` runs each step; when it is not given, steps go over Kafka through
+    `producer` and `result_bus` (ADR 0001). An InProcessStepRunner runs them in this
+    process instead (ADR 0008).
+    """
+
+    producer: KafkaEventProducer | None = None
+    result_bus: ResultBus | None = None
     repo: WorkflowRepository | None = None  # None = DB persistence disabled
     redis: object = None  # None = step events disabled
+    steps: StepRunner = field(default=None)  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.steps is None:
+            if self.producer is None or self.result_bus is None:
+                raise ValueError(
+                    "WorkflowContext needs a step runner, or a producer and result bus"
+                )
+            self.steps = KafkaStepRunner(self.producer, self.result_bus)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-
-def _make_command(
-    state: WorkflowState,
-    task_type: TaskType,
-    payload: dict,
-    correlation_id: str,
-) -> AgentCommand:
-    return AgentCommand(
-        workflow_id=state["workflow_id"],
-        ticket_id=state["ticket_id"],
-        task_type=task_type,
-        payload=payload,
-        correlation_id=correlation_id,
-    )
-
-
-async def _dispatch_and_wait(
-    ctx: WorkflowContext,
-    state: WorkflowState,
-    task_type: TaskType,
-    payload: dict,
+async def _run_step(
+    ctx: WorkflowContext, state: WorkflowState, task_type: TaskType, payload: dict
 ) -> AgentResult:
-    """
-    Send a single AgentCommand and block until the result arrives.
-    Used for sequential nodes (triage, retrieve_policy, resolve, etc.).
-    """
-    corr_id = new_id()
-    cmd = _make_command(state, task_type, payload, corr_id)
-
-    # Subscribe BEFORE sending — never miss a fast result
-    future = ctx.result_bus.subscribe(corr_id)
-
-    await ctx.producer.send(settings.kafka.command_topic, cmd, key=state["workflow_id"])
-    logger.info("Dispatched  task_type=%-25s  corr_id=%s", task_type.value, corr_id)
-
-    try:
-        result = await asyncio.wait_for(future, timeout=COMMAND_TIMEOUT)
-    except TimeoutError:
-        ctx.result_bus.unsubscribe(corr_id)
-        raise TimeoutError(
-            f"No result for {task_type.value} within {COMMAND_TIMEOUT}s (corr_id={corr_id})"
-        )
-
-    logger.info("Received    task_type=%-25s  status=%s", task_type.value, result.status)
-    return _raise_if_failed(result)
-
-
-async def _dispatch_parallel(
-    ctx: WorkflowContext,
-    state: WorkflowState,
-    tasks: list[tuple[TaskType, dict]],
-) -> list[AgentResult]:
-    """
-    Send N commands simultaneously and wait for all N results in parallel.
-
-    Steps:
-      1. Generate N correlation IDs
-      2. Subscribe N Futures (all before any send)
-      3. Send N commands with asyncio.gather (concurrent fire)
-      4. Await N Futures with asyncio.gather (concurrent wait)
-
-    Total latency ≈ max(handler latency) instead of sum(handler latency).
-    """
-    corr_ids = [new_id() for _ in tasks]
-
-    # Subscribe all BEFORE sending any — avoids race where fast worker
-    # returns a result before we've subscribed
-    futures = [ctx.result_bus.subscribe(cid) for cid in corr_ids]
-
-    # Fire all commands at once
-    commands = [
-        _make_command(state, task_type, payload, cid)
-        for (task_type, payload), cid in zip(tasks, corr_ids)
-    ]
-    await asyncio.gather(
-        *[
-            ctx.producer.send(settings.kafka.command_topic, cmd, key=state["workflow_id"])
-            for cmd in commands
-        ]
-    )
-
-    type_names = [t.value for t, _ in tasks]
-    logger.info(
-        "Dispatched parallel [%s]  wf=%s",
-        ", ".join(type_names),
-        state["workflow_id"],
-    )
-
-    # Wait for all results concurrently
-    try:
-        results = await asyncio.gather(
-            *[asyncio.wait_for(f, timeout=COMMAND_TIMEOUT) for f in futures]
-        )
-    except TimeoutError:
-        # Cancel remaining subscriptions
-        for cid, fut in zip(corr_ids, futures):
-            if not fut.done():
-                ctx.result_bus.unsubscribe(cid)
-        raise TimeoutError(
-            f"Parallel dispatch timeout for [{', '.join(type_names)}] after {COMMAND_TIMEOUT}s"
-        )
-
-    logger.info(
-        "Completed  parallel [%s]  wf=%s",
-        ", ".join(type_names),
-        state["workflow_id"],
-    )
-    return [_raise_if_failed(r) for r in results]
+    return await ctx.steps.run(state["workflow_id"], state["ticket_id"], task_type, payload)
 
 
 def _ctx(config: RunnableConfig) -> WorkflowContext:
@@ -239,11 +123,11 @@ async def triage_node(state: WorkflowState, config: RunnableConfig) -> dict:
             )
         )
 
-    result = await _dispatch_and_wait(
+    result = await _run_step(
         ctx,
         state,
         TaskType.TRIAGE_TICKET,
-        payload={
+        {
             "message": state["message"],
             "language": state.get("language", "en"),
         },
@@ -294,9 +178,9 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
     order_id = state.get("order_id")
     customer_id = state.get("customer_id")
 
-    results = await _dispatch_parallel(
-        ctx,
-        state,
+    results = await ctx.steps.run_many(
+        state["workflow_id"],
+        state["ticket_id"],
         [
             (TaskType.GET_ORDER, {"order_id": order_id, "customer_id": customer_id}),
             (TaskType.GET_SHIPMENT, {"order_id": order_id}),
@@ -364,11 +248,11 @@ async def fetch_context_node(state: WorkflowState, config: RunnableConfig) -> di
 
 async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
-    result = await _dispatch_and_wait(
+    result = await _run_step(
         ctx,
         state,
         TaskType.RETRIEVE_POLICY,
-        payload={
+        {
             "category": state.get("triage_category", "general_inquiry"),
             "shipping_method": state.get("order_shipping_method", "standard"),
             "message": state.get("message", ""),
@@ -451,11 +335,11 @@ async def resolve_node(state: WorkflowState, config: RunnableConfig) -> dict:
 
 async def generate_response_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
-    result = await _dispatch_and_wait(
+    result = await _run_step(
         ctx,
         state,
         TaskType.GENERATE_RESPONSE,
-        payload={
+        {
             "order_id": state.get("order_id"),
             "category": state.get("triage_category", "general_inquiry"),
             "recommended_action": state.get("recommended_action", "follow_up"),
@@ -488,11 +372,11 @@ async def generate_response_node(state: WorkflowState, config: RunnableConfig) -
 
 async def quality_check_node(state: WorkflowState, config: RunnableConfig) -> dict:
     ctx = _ctx(config)
-    result = await _dispatch_and_wait(
+    result = await _run_step(
         ctx,
         state,
         TaskType.QUALITY_CHECK,
-        payload={
+        {
             "recommended_action": state.get("recommended_action", "follow_up"),
             "refund_amount": state.get("refund_amount", "0"),
             "response_text": state.get("response_text", ""),
