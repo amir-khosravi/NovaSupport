@@ -236,19 +236,22 @@ async def handle_get_shipment(cmd: AgentCommand) -> dict:
 @registry.register(TaskType.RETRIEVE_POLICY)
 async def handle_retrieve_policy(cmd: AgentCommand) -> dict:
     """
-    Retrieve relevant policy passages via semantic search (Qdrant RAG).
-    Phase 8: replaced mock with real vector search.
+    Retrieve the policy passages for the ticket via semantic search (Qdrant RAG),
+    using the customer's message and the ticket's category.
     """
     from novasupport.rag.retriever import PolicyRetriever
 
     category = cmd.payload.get("category", "general_inquiry")
     shipping_method = cmd.payload.get("shipping_method", "standard")
+    message = cmd.payload.get("message", "")
 
     try:
         retriever = PolicyRetriever()
         sources = await asyncio.get_running_loop().run_in_executor(
             None,
-            lambda: retriever.retrieve(category, shipping_method=shipping_method, top_k=3),
+            lambda: retriever.retrieve(
+                category, shipping_method=shipping_method, message=message, top_k=3
+            ),
         )
     except Exception as exc:
         # No canned policy text: retry, then fail the ticket visibly.
