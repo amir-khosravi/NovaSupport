@@ -13,6 +13,8 @@ Tests verify:
 
 from __future__ import annotations
 
+import pytest
+
 from novasupport.rag.retriever import PolicyRetriever, search
 from novasupport.streaming.schemas import AgentCommand, TaskType, new_id
 
@@ -113,6 +115,29 @@ class TestPolicyRetriever:
         retriever = PolicyRetriever()
         results = retriever.retrieve("general_inquiry", top_k=2)
         assert len(results) >= 1
+
+
+class TestQuestionAwareRetrieval:
+    """The customer's own question decides which policy passage the reply gets."""
+
+    @pytest.mark.parametrize(
+        ("question", "policy_id"),
+        [
+            ("Do you offer a warranty on electronics?", "warranty_policy"),
+            ("How long do I have to return clothing?", "return_policy"),
+            ("How much does express shipping cost?", "shipping_policy"),
+            ("Can I change my delivery address after ordering?", "ecommerce_faq"),
+        ],
+    )
+    def test_general_question_retrieves_the_policy_that_answers_it(self, question, policy_id):
+        results = PolicyRetriever().retrieve("general_inquiry", message=question, top_k=3)
+        assert policy_id in [r["policy_id"] for r in results]
+
+    def test_express_delay_still_finds_the_compensation_rule(self):
+        results = PolicyRetriever().retrieve(
+            "delivery_delay", shipping_method="express", message="where is my parcel??", top_k=3
+        )
+        assert "express_delivery_policy" in [r["policy_id"] for r in results]
 
 
 class TestRetrievePolicyHandler:
