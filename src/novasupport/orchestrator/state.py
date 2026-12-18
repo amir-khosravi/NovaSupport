@@ -32,6 +32,7 @@ class WorkflowState(TypedDict, total=False):
     requires_order_lookup: bool
     requires_policy_retrieval: bool
     claims: dict[str, bool]  # what the customer says (novasupport.policy.CustomerClaims)
+    triage_source: str  # "llm" | "keyword_fallback"
 
     # ── customer context (GET_CUSTOMER) ──────────────────────────────────────
     customer_name: str
@@ -63,6 +64,7 @@ class WorkflowState(TypedDict, total=False):
 
     # ── response generation (GENERATE_RESPONSE) ──────────────────────────────
     response_text: str
+    response_source: str  # "llm" | "template_fallback"
 
     # ── quality check (QUALITY_CHECK) ────────────────────────────────────────
     quality_status: str  # "approved" | "needs_review"
