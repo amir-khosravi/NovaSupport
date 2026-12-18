@@ -27,10 +27,6 @@ what is *true* (`OrderFacts`: shipping method, days late, fees, verified duplica
 when a person must decide.
 
 Rules are ordered and the first match wins. Each one cites the policy document it implements.
-What the customer reported (a duplicate charge, a damaged or wrong item) is checked before the
-automatic express-delay refund, so a complaint is never answered with a refund for something
-else. Building evaluation cases from the seeded orders showed the gap: a duplicate charge on a
-late express order got a shipping-fee refund.
 Every refund over $500 escalates (escalation_policy.md), whatever rule produced it.
 
 ## Alternatives considered

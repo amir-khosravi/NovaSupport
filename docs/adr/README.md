@@ -12,5 +12,6 @@ a new record supersedes an old one.
 | [0004](0004-local-embeddings-and-qdrant.md) | Local embeddings with Qdrant for policy retrieval | accepted |
 | [0005](0005-deterministic-policy-engine.md) | Decide the action and refund in Python, not in the prompt | accepted |
 | [0006](0006-evaluation-set-and-gates.md) | Check evaluation cases against the rules, and gate on safety before quality | accepted |
+| [0007](0007-reported-problem-before-automatic-rules.md) | Check the customer's reported problem before the automatic express-delay rules | accepted |
 
 New record: copy `template.md` to `NNNN-short-title.md` and add it to the table.
