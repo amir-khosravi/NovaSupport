@@ -60,7 +60,7 @@ def chunk_markdown_file(path: Path) -> list[dict]:
     if len(intro) > 50:
         chunks.append(
             {
-                "chunk_id": f"{policy_id}__overview",
+                "chunk_id": f"{policy_id}__intro",
                 "policy_id": policy_id,
                 "title": title,
                 "section": "Overview",
