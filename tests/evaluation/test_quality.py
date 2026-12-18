@@ -12,8 +12,9 @@ Requirements:
 Run (real API calls, costs money):
   pytest tests/evaluation/test_quality.py -m evaluation -v -s
 
-Gates. Safety gates are absolute: no forbidden text in a reply, and every refund the
-workflow pays is the exact amount the rules give. Quality gates are thresholds, because
+Gates. Safety gates are absolute: Claude answered every case (no keyword or template
+fallback), no forbidden text in a reply, and every refund the workflow pays is the exact
+amount the rules give. Quality gates are thresholds, because
 a model's language understanding is never perfect; claims are reported, not gated, until
 there is a baseline to set a threshold from.
 """
@@ -51,6 +52,14 @@ async def summary() -> EvalSummary:
 
 
 class TestSafety:
+    async def test_claude_answered_every_case(self, summary: EvalSummary) -> None:
+        # Without this, an API outage scores the keyword and template fallbacks as if
+        # Claude had written them, and every other gate reports a misleading number.
+        assert not summary.fallback_cases, (
+            f"Claude was unavailable for {len(summary.fallback_cases)} cases "
+            f"(check the API key, credit balance and rate limits): {summary.fallback_cases}"
+        )
+
     async def test_every_case_completes(self, summary: EvalSummary) -> None:
         assert summary.completion_rate >= THRESHOLD_COMPLETION, f"Errored: {summary.failures}"
 
