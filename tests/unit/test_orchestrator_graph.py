@@ -190,6 +190,23 @@ class TestOrchestratorGraph:
         assert final["completed"] is True
         assert final.get("escalation_reason") is None
 
+    async def test_state_records_whether_claude_or_a_fallback_answered(self):
+        """The evaluation must be able to tell a Claude answer from a fallback one."""
+        responses = {
+            **EXPRESS_DELAY_RESPONSES,
+            "triage_ticket": {**EXPRESS_DELAY_RESPONSES["triage_ticket"], "source": "llm"},
+            "generate_response": {
+                **EXPRESS_DELAY_RESPONSES["generate_response"],
+                "source": "template_fallback",
+            },
+        }
+        ctx, _ = _make_mock_ctx(responses)
+
+        final = await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})
+
+        assert final["triage_source"] == "llm"
+        assert final["response_source"] == "template_fallback"
+
     async def test_customer_context_captured_in_state(self):
         """fetch_context must merge customer data into workflow state."""
         graph = build_graph()

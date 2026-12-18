@@ -30,6 +30,7 @@ def render(path: Path) -> str:
         "| Metric | Value |",
         "| --- | --- |",
         f"| Cases completed | {s['succeeded']}/{s['total']} |",
+        f"| Answered without Claude (fallback) | {len(s.get('fallback_cases', []))} |",
         f"| Category | {_pct(s['category_accuracy'])} |",
         f"| Action | {_pct(s['action_accuracy'])} |",
         f"| Refund amount exact (when the action is right) | {_pct(s['refund_accuracy'])} |",

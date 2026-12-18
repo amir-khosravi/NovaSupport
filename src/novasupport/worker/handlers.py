@@ -67,6 +67,7 @@ async def handle_triage(cmd: AgentCommand) -> dict:
             "requires_policy_retrieval": result.requires_policy_retrieval,
             "language": result.language,
             "claims": {name: bool(getattr(result, name)) for name in CLAIM_FIELDS},
+            "source": "llm",
         }
     except Exception as exc:
         logger.warning("LLM unavailable for TRIAGE (%s) — keyword fallback", exc)
@@ -98,6 +99,7 @@ async def handle_triage(cmd: AgentCommand) -> dict:
         "requires_policy_retrieval": req_policy,
         "language": cmd.payload.get("language", "en"),
         "claims": _keyword_claims(msg),
+        "source": "keyword_fallback",
     }
 
 
@@ -304,6 +306,7 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
     customer_message = ctx.get("message", "")
     policy_context = _policy_context(ctx.get("policy_sources") or [])
 
+    source = "llm"
     try:
         response_text = await generate_response(
             customer_name=customer_name,
@@ -318,6 +321,7 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
         logger.info("Response (LLM) ticket=%s action=%s", cmd.ticket_id, action)
     except Exception as exc:
         logger.warning("LLM unavailable for GENERATE_RESPONSE (%s) — template fallback", exc)
+        source = "template_fallback"
         await _think(0.3)
         if action == "refund_shipping_fee":
             response_text = (
@@ -363,6 +367,7 @@ async def handle_generate_response(cmd: AgentCommand) -> dict:
         "recommended_action": action,
         "refund_amount": str(refund_amount),
         "currency": "CAD",
+        "source": source,
     }
 
 
