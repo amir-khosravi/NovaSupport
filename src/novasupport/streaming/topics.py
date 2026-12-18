@@ -24,7 +24,7 @@ class TopicConfig:
 
 TICKET_CREATED = TopicConfig(
     name=settings.kafka.ticket_topic,
-    partitions=3,
+    partitions=settings.kafka.ticket_partitions,  # each ticket-worker consumer reads one or more
     replication_factor=settings.kafka.replication_factor,
 )
 

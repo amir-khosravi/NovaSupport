@@ -24,14 +24,14 @@ patches:
   # One worker is enough on a laptop
   - target:
       kind: HorizontalPodAutoscaler
-      name: worker
+      name: ticket-worker
     patch: |-
       - op: replace
         path: /spec/minReplicas
         value: 1
   - target:
       kind: Deployment
-      name: worker
+      name: ticket-worker
     patch: |-
       - op: replace
         path: /spec/replicas

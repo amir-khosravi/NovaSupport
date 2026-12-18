@@ -9,6 +9,10 @@ TicketWorker: runs each ticket's whole workflow in this process (ADR 0008).
   worker dies mid-ticket, the message is redelivered and the next worker resumes from
   the last finished step instead of starting over.
 - A workflow that raises ends in the `failed` terminal state.
+- Each outcome is published on `ticket.completed` or `ticket.escalated` (a failed ticket
+  goes to a person, so it is published as escalated). Publishing is at-least-once: a
+  redelivered ticket that already finished publishes its outcome again, so consumers
+  deduplicate by workflow_id.
 """
 
 from __future__ import annotations
@@ -27,7 +31,14 @@ from novasupport.orchestrator.graph import WorkflowContext
 from novasupport.orchestrator.steps import StepRunner
 from novasupport.persistence.workflow_repository import WorkflowRepository
 from novasupport.streaming.consumer import KafkaEventConsumer
-from novasupport.streaming.schemas import TicketCreatedEvent, deserialize_ticket_created
+from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.streaming.schemas import (
+    PolicySource,
+    TicketCompletedEvent,
+    TicketCreatedEvent,
+    TicketEscalatedEvent,
+    deserialize_ticket_created,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,18 +63,22 @@ class TicketWorker:
         steps: StepRunner,
         repo: WorkflowRepository | None,
         redis: Any = None,
+        producer: KafkaEventProducer | None = None,
         *,
         group_id: str = DEFAULT_GROUP_ID,
         consumers: int | None = None,
         bootstrap_servers: str | None = None,
+        topic: str | None = None,
     ) -> None:
         if graph.checkpointer is None:
             raise ValueError("TicketWorker needs a graph compiled with a checkpointer")
         self._graph = graph
         self._ctx = WorkflowContext(steps=steps, repo=repo, redis=redis)
+        self._producer = producer  # None: outcomes are not published
         self._group_id = group_id
         self._consumer_count = consumers or settings.worker.concurrency
         self._bootstrap = bootstrap_servers or settings.kafka.bootstrap_servers
+        self._topic = topic or settings.kafka.ticket_topic
         self._consumers: list[KafkaEventConsumer] = []
 
     # ── one ticket ────────────────────────────────────────────────────────────
@@ -83,6 +98,8 @@ class TicketWorker:
                 ticket.workflow_id,
                 ticket.ticket_id,
             )
+            # The outcome may not have been published before the previous worker stopped.
+            await self._publish_outcome(ticket, dict(saved.values))
             return dict(saved.values)
 
         if saved.values:
@@ -107,8 +124,10 @@ class TicketWorker:
                 type(exc).__name__,
             )
             await record_workflow_failure(self._ctx.repo, self._ctx.redis, ticket, exc)
+            await self._publish_failure(ticket, exc)
             return {}
 
+        await self._publish_outcome(ticket, final)
         logger.info(
             "Workflow END  wf=%s  ticket=%s  action=%s",
             ticket.workflow_id,
@@ -116,6 +135,62 @@ class TicketWorker:
             final.get("final_action", "unknown"),
         )
         return final
+
+    # ── outcome events ────────────────────────────────────────────────────────
+
+    async def _publish_outcome(self, ticket: TicketCreatedEvent, final: dict) -> None:
+        if self._producer is None:
+            return
+        if final.get("escalation_reason") or final.get("final_action") == "escalated":
+            await self._publish_escalated(
+                ticket,
+                str(final.get("escalation_reason") or "escalated"),
+                {
+                    "category": final.get("triage_category"),
+                    "final_response": final.get("final_response", ""),
+                },
+            )
+            return
+        event = TicketCompletedEvent(
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            resolution={
+                "action": final.get("final_action"),
+                "refund_amount": str(final.get("refund_amount", "0")),
+                "rule": final.get("resolution_rule"),
+                "category": final.get("triage_category"),
+            },
+            final_response=final.get("final_response", ""),
+            quality_status=final.get("quality_status", "approved"),
+            sources=[
+                PolicySource(
+                    content=s.get("passage", ""),
+                    source=s.get("policy_id", ""),
+                    section=s.get("title", ""),
+                    score=float(s.get("relevance_score", 0.0)),
+                )
+                for s in final.get("policy_sources") or []
+            ],
+        )
+        await self._producer.send(settings.kafka.completed_topic, event, key=ticket.workflow_id)
+
+    async def _publish_failure(self, ticket: TicketCreatedEvent, exc: BaseException) -> None:
+        if self._producer is None:
+            return
+        await self._publish_escalated(ticket, f"failed: {type(exc).__name__}", {})
+
+    async def _publish_escalated(
+        self, ticket: TicketCreatedEvent, reason: str, context: dict
+    ) -> None:
+        assert self._producer is not None
+        event = TicketEscalatedEvent(
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            customer_id=ticket.customer_id,
+            escalation_reason=reason,
+            context=context,
+        )
+        await self._producer.send(settings.kafka.escalated_topic, event, key=ticket.workflow_id)
 
     # ── Kafka ─────────────────────────────────────────────────────────────────
 
@@ -131,11 +206,12 @@ class TicketWorker:
         """The workflow could not even start (e.g. the checkpoint store is down)."""
         ticket = deserialize_ticket_created(record.value)
         await record_workflow_failure(self._ctx.repo, self._ctx.redis, ticket, exc)
+        await self._publish_failure(ticket, exc)
 
     async def start(self) -> None:
         self._consumers = [
             KafkaEventConsumer(
-                topic=settings.kafka.ticket_topic,
+                topic=self._topic,
                 handler=self._on_record,
                 group_id=self._group_id,
                 bootstrap_servers=self._bootstrap,
@@ -147,7 +223,7 @@ class TicketWorker:
             await consumer.start()
         logger.info(
             "TicketWorker started  topic=%s  group=%s  consumers=%d",
-            settings.kafka.ticket_topic,
+            self._topic,
             self._group_id,
             self._consumer_count,
         )

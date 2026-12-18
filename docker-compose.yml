@@ -151,9 +151,10 @@ services:
     networks:
       - novasupport
 
-  orchestrator:
+  # Runs each ticket's whole workflow, with its state checkpointed in PostgreSQL
+  # (ADR 0008). Scale with `docker compose up -d --scale ticket-worker=N`.
+  ticket-worker:
     build: .
-    container_name: novasupport-orchestrator
     env_file: .env
     environment:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
@@ -162,7 +163,8 @@ services:
       QDRANT_URL: http://qdrant:6333
       MCP_OPERATIONAL_DATA_URL: http://mcp-server:8001/sse
       APP_ENV: production
-    command: python -m novasupport.orchestrator
+      WORKER_CONCURRENCY: "3"
+    command: python -m novasupport.ticket_worker
     depends_on:
       redpanda:
         condition: service_healthy
@@ -172,31 +174,8 @@ services:
         condition: service_healthy
       novasupport-init:
         condition: service_completed_successfully
-    restart: unless-stopped
-    networks:
-      - novasupport
-
-  worker:
-    build: .
-    container_name: novasupport-worker
-    env_file: .env
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
-      POSTGRES_URL: postgresql+asyncpg://novasupport:novasupport_secret@postgres:5432/novasupport
-      REDIS_URL: redis://redis:6379/0
-      QDRANT_URL: http://qdrant:6333
-      MCP_OPERATIONAL_DATA_URL: http://mcp-server:8001/sse
-      APP_ENV: production
-    command: python -m novasupport.worker --id docker-worker --count 3
-    depends_on:
-      redpanda:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      novasupport-init:
-        condition: service_completed_successfully
+    # Lets in-flight tickets finish before the container stops
+    stop_grace_period: 60s
     restart: unless-stopped
     networks:
       - novasupport
