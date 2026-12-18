@@ -69,3 +69,12 @@ def test_each_chunk_is_embedded_with_its_document_title() -> None:
     assert text.startswith("Return Policy\n\n")
     assert "Clothing and Footwear: 30 days from delivery" in text
     assert "|" not in text
+
+
+def test_chunk_ids_are_unique() -> None:
+    """The retriever merges hits by chunk_id, so two chunks must never share one."""
+    from novasupport.config.settings import PROJECT_ROOT
+    from novasupport.rag.chunker import load_all_chunks
+
+    ids = [c["chunk_id"] for c in load_all_chunks(PROJECT_ROOT / "data" / "knowledge")]
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
