@@ -36,36 +36,36 @@ graph TB
     API["⚡ FastAPI\n+ SSE Stream"]
     Redis["🔴 Redis\nPub/Sub"]
     Kafka["📨 Apache Kafka\n(Redpanda)"]
-    Orch["🧠 Orchestrator\nLangGraph Workflow"]
-    W1["👷 Worker 1"]
-    W2["👷 Worker 2"]
-    W3["👷 Worker 3"]
+    TW["🧠 Ticket workers ×N\nLangGraph workflow"]
     MCP["🔌 MCP Server\nport 8001"]
     Claude["🤖 Claude\nSonnet 4.6"]
     Qdrant["🔍 Qdrant\nVector DB"]
-    PG["🐘 PostgreSQL\nOrders · Customers"]
+    PG["🐘 PostgreSQL\nOrders · Checkpoints"]
 
     Browser -->|"submit ticket"| API
     API -->|"ticket.created"| Kafka
     API <-->|"SSE events"| Redis
-    Kafka -->|"consume"| Orch
-    Orch -->|"agent.commands"| Kafka
-    Kafka --> W1 & W2 & W3
-    W1 & W2 & W3 -->|"agent.results"| Kafka
-    Kafka -->|"results"| Orch
-    W1 --> MCP & Claude & Qdrant
+    Kafka -->|"consume"| TW
+    TW -->|"ticket.completed / ticket.escalated"| Kafka
+    TW -->|"checkpoint after every step"| PG
+    TW --> MCP & Claude & Qdrant
+    TW -->|"step events"| Redis
     MCP --> PG
 
     style Browser fill:#6366f1,color:#fff
     style API fill:#059669,color:#fff
     style Kafka fill:#1e1e2e,color:#fff
-    style Orch fill:#7c3aed,color:#fff
+    style TW fill:#7c3aed,color:#fff
     style Claude fill:#d97706,color:#fff
     style Qdrant fill:#e11d48,color:#fff
     style PG fill:#1d4ed8,color:#fff
     style Redis fill:#dc2626,color:#fff
     style MCP fill:#0891b2,color:#fff
 ```
+
+Kafka sits at the edges: tickets come in, outcomes go out. Inside, each ticket's workflow
+runs in one ticket worker, and its state is saved in PostgreSQL after every step, so any
+worker can resume any ticket after a crash ([ADR 0008](docs/adr/0008-ticket-workers-with-durable-workflow.md)).
 
 ---
 
@@ -76,60 +76,45 @@ sequenceDiagram
     actor Customer
     participant API as ⚡ FastAPI
     participant Kafka as 📨 Kafka
-    participant Orch as 🧠 Orchestrator
-    participant Worker as 👷 Worker
+    participant TW as 🧠 Ticket worker
+    participant PG as 🐘 Checkpoints
     participant Claude as 🤖 Claude LLM
     participant MCP as 🔌 MCP / PostgreSQL
     participant Qdrant as 🔍 Qdrant RAG
 
     Customer->>API: Submit ticket
     API->>Kafka: ticket.created event
-    Kafka->>Orch: Consume ticket
+    Kafka->>TW: Consume ticket
 
-    Orch->>Kafka: triage_ticket command
-    Kafka->>Worker: Execute
-    Worker->>Claude: Classify ticket, extract claims
-    Claude-->>Worker: category · priority · claims
-    Worker->>Kafka: agent.results
-    Kafka->>Orch: triage done
+    TW->>Claude: Classify ticket, extract claims
+    Claude-->>TW: category · priority · claims
+    TW->>PG: save state
 
     par Parallel Data Fetch
-        Orch->>Kafka: get_order command
-        Kafka->>Worker: Execute
-        Worker->>MCP: Query PostgreSQL
-        MCP-->>Worker: order data
+        TW->>MCP: order
     and
-        Orch->>Kafka: get_shipment command
-        Kafka->>Worker: Execute
-        Worker->>MCP: Query PostgreSQL
-        MCP-->>Worker: shipment data
+        TW->>MCP: shipment
     and
-        Orch->>Kafka: get_customer command
-        Kafka->>Worker: Execute
-        Worker->>MCP: Query PostgreSQL
-        MCP-->>Worker: customer data
+        TW->>MCP: customer
     and
-        Orch->>Kafka: get_payment command
-        Kafka->>Worker: Execute
-        Worker->>MCP: Query PostgreSQL
-        MCP-->>Worker: payment data
+        TW->>MCP: payment
     end
+    TW->>PG: save state
 
-    Orch->>Kafka: retrieve_policy command
-    Kafka->>Worker: Execute
-    Worker->>Qdrant: Semantic search
-    Qdrant-->>Worker: Top-3 policy passages
+    TW->>Qdrant: Search with the customer's question
+    Qdrant-->>TW: Top-3 policy passages
 
-    Orch->>Orch: Policy rules decide action + refund (no LLM)
+    TW->>TW: Policy rules decide action + refund (no LLM)
 
-    Orch->>Kafka: generate_response command
-    Kafka->>Worker: Execute
-    Worker->>Claude: Write customer reply
-    Claude-->>Worker: Personalised response
+    TW->>Claude: Write customer reply
+    Claude-->>TW: Personalised response
 
-    Orch->>Orch: Quality check (reply states the exact refund?)
-    Orch-->>API: ✅ APPROVED → deliver
+    TW->>TW: Quality check (reply states the exact refund?)
+    TW->>PG: save final state
+    TW->>Kafka: ticket.completed / ticket.escalated
+    TW-->>API: step events (Redis)
     API-->>Customer: Real-time SSE response
+    Note over Kafka,TW: The offset is committed only now. If the worker dies earlier,<br/>another worker resumes from the last saved step.
 ```
 
 ---
@@ -194,25 +179,19 @@ flowchart TD
 
 ```mermaid
 graph LR
-    API["⚡ FastAPI"] -->|publish| TC["📥 ticket.created"]
-    TC -->|consume| ORCH["🧠 Orchestrator"]
-    ORCH -->|publish| AC["📤 agent.commands"]
-    AC -->|consume| W["👷 Workers\n×3 parallel"]
-    W -->|publish| AR["📥 agent.results"]
-    AR -->|consume| ORCH
-    ORCH -->|publish| DONE["✅ ticket.completed"]
-    ORCH -->|publish| ESC["⚠️ ticket.escalated"]
-    W -->|on error| RETRY["🔁 agent.commands.retry"]
-    W -->|max retries| DLQ["💀 agent.commands.dlq"]
+    API["⚡ FastAPI"] -->|publish| TC["📥 ticket.created\n12 partitions"]
+    TC -->|consume| TW["🧠 Ticket workers"]
+    TW -->|publish| DONE["✅ ticket.completed"]
+    TW -->|publish| ESC["⚠️ ticket.escalated"]
 
     style TC fill:#1e1e2e,color:#a6e3a1
-    style AC fill:#1e1e2e,color:#89b4fa
-    style AR fill:#1e1e2e,color:#fab387
     style DONE fill:#1e1e2e,color:#a6e3a1
     style ESC fill:#1e1e2e,color:#f38ba8
-    style RETRY fill:#1e1e2e,color:#f9e2af
-    style DLQ fill:#1e1e2e,color:#f38ba8
 ```
+
+A ticket that fails processing ends as `failed` in PostgreSQL and is published on
+`ticket.escalated`, so a person picks it up. Delivery is at-least-once: consumers of the
+outcome topics deduplicate by `workflow_id`.
 
 ---
 
@@ -222,8 +201,9 @@ graph LR
 novasupport/
 ├── src/novasupport/          # The application, one installable package
 │   ├── api/                  # FastAPI intake + SSE real-time stream + static UI
-│   ├── orchestrator/         # LangGraph multi-step workflow
-│   ├── worker/               # Kafka consumers + task handlers
+│   ├── orchestrator/         # LangGraph workflow, step runners
+│   ├── ticket_worker/        # Runs whole workflows with a PostgreSQL checkpointer
+│   ├── worker/               # Step handlers (triage, lookups, RAG, reply)
 │   ├── agents/               # LLM triage (category + claims) and responder
 │   ├── policy/               # Deterministic rules: action and refund amount
 │   ├── rag/                  # Chunk, embed (all-MiniLM-L6-v2), index and search Qdrant
@@ -267,11 +247,8 @@ python -m novasupport.mcp_servers.operational_data.server
 # Terminal 2 — API + UI
 uvicorn novasupport.api.main:app --reload
 
-# Terminal 3 — Orchestrator
-python -m novasupport.orchestrator
-
-# Terminal 4 — Workers
-python -m novasupport.worker --id worker-1 --count 3
+# Terminal 3 — Ticket worker (runs several tickets at once; start more for more throughput)
+python -m novasupport.ticket_worker
 ```
 
 ### 4 — Open Browser
@@ -287,8 +264,8 @@ python -m novasupport.worker --id worker-1 --count 3
 
 | Layer | What it does |
 |---|---|
-| **GitHub Actions CI** | Lint + unit tests → validate Kubernetes and Terraform → build image, Trivy scan, deploy to a temporary kind cluster and smoke-test → push to GHCR |
-| **Kubernetes (Kustomize)** | API, orchestrator, autoscaled workers, MCP server and an init Job; probes, PodDisruptionBudget, non-root containers; `local` (kind) and `aks` overlays |
+| **GitHub Actions CI** | Lint + unit tests → validate Kubernetes and Terraform → build image, Trivy scan, deploy to a temporary kind cluster and check that a submitted ticket reaches a terminal state → push to GHCR |
+| **Kubernetes (Kustomize)** | API, autoscaled ticket workers, MCP server and an init Job; probes, PodDisruptionBudget, non-root containers; `local` (kind) and `aks` overlays |
 | **Terraform (Azure)** | Resource group, Container Registry, AKS with autoscaling and Container Insights, and a GitHub OIDC identity for passwordless deploys |
 | **Deploy to AKS workflow** | Builds, pushes to ACR, applies the `aks` overlay and waits for the rollout |
 

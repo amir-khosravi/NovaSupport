@@ -1,4 +1,4 @@
-# Application services: API, orchestrator, workers, MCP data server and the one-shot init job.
+# Application services: API, ticket workers, MCP data server and the one-shot init job.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 labels:
@@ -9,6 +9,5 @@ resources:
   - configmap.yaml
   - init-job.yaml
   - api.yaml
-  - orchestrator.yaml
-  - worker.yaml
+  - ticket-worker.yaml
   - mcp-server.yaml
