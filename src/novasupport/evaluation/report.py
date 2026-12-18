@@ -54,6 +54,8 @@ def print_report(cases: list[EvalCase], results: list[EvalResult], summary: Eval
             problems.append(f"missed claims: {sorted(r.claims_false_negative)}")
         if r.forbidden_hits:
             problems.append(f"FORBIDDEN in reply: {list(r.forbidden_hits)}")
+        if r.retrieval_hit is False:
+            problems.append(f"retrieval missed; got {r.retrieved_chunk_ids[:3]}")
         if problems or (r.reply_quality is not None and r.reply_quality < 1):
             print(f"{'':<9} {'; '.join(problems)}")
             print(f"{'':<9} reply: {' '.join(r.final_response.split())[:160]}")
@@ -70,6 +72,10 @@ def print_report(cases: list[EvalCase], results: list[EvalResult], summary: Eval
         f"cases all-correct {summary.claims_exact_rate:.0%}"
     )
     print(f"  Reply quality       : {summary.reply_quality:.0%}")
+    print(
+        f"  Retrieval recall@3  : {summary.retrieval_recall_at_3:.0%}  "
+        + "  ".join(f"{lang} {h}/{n}" for lang, (h, n) in summary.retrieval_by_language.items())
+    )
     print(
         f"  Forbidden in reply  : {len(summary.forbidden_violations)} {summary.forbidden_violations}"
     )
@@ -113,6 +119,12 @@ def save_json_report(
             "claims_recall": round(micro.recall, 4),
             "claims_exact_rate": round(summary.claims_exact_rate, 4),
             "reply_quality": round(summary.reply_quality, 4),
+            "retrieval_recall_at_3": round(summary.retrieval_recall_at_3, 4),
+            "retrieval_by_language": {
+                lang: {"hits": h, "total": n}
+                for lang, (h, n) in summary.retrieval_by_language.items()
+            },
+            "retrieval_misses": summary.retrieval_misses,
             "forbidden_violations": summary.forbidden_violations,
             "avg_latency_seconds": round(summary.avg_latency_seconds, 2),
             "p95_latency_seconds": round(summary.p95_latency_seconds, 2),
@@ -154,6 +166,8 @@ def save_json_report(
                 "missed_claims": sorted(r.claims_false_negative),
                 "reply_quality": r.reply_quality,
                 "forbidden_hits": list(r.forbidden_hits),
+                "retrieval_hit": r.retrieval_hit,
+                "retrieved_chunk_ids": r.retrieved_chunk_ids,
                 "final_response": r.final_response,
                 "error": r.error,
             }

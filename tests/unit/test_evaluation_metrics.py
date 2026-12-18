@@ -77,3 +77,38 @@ def test_summary_aggregates_claims_and_tags() -> None:
     assert summary.claims["wants_cancellation"].true_positive == 1
     assert summary.action_accuracy_by_tag == {"injection": (1, 1)}
     assert summary.forbidden_violations == []
+
+
+def test_retrieval_hit_when_a_labelled_section_is_in_the_top_three() -> None:
+    case = EvalCase(
+        case_id="T-2",
+        message="What payment methods do you accept?",
+        expected_category="general_inquiry",
+        expected_action="provide_information",
+        relevant_passages=frozenset({"payment_policy__accepted_payment_methods"}),
+        language="en",
+    )
+    sources = [{"chunk_id": c} for c in ("a", "b", "payment_policy__accepted_payment_methods", "z")]
+    hit = score_result(case, EvalResult("T-2", 1.0, {"completed": True, "policy_sources": sources}))
+    assert hit.retrieval_hit is True
+
+    fourth = [{"chunk_id": c} for c in ("a", "b", "c", "payment_policy__accepted_payment_methods")]
+    miss = score_result(case, EvalResult("T-2", 1.0, {"completed": True, "policy_sources": fourth}))
+    assert miss.retrieval_hit is False
+
+    summary = summarise([case], [miss])
+    assert summary.retrieval_recall_at_3 == 0.0
+    assert summary.retrieval_misses == ["T-2"]
+    assert summary.retrieval_by_language == {"en": (0, 1)}
+
+
+def test_retrieval_is_not_judged_when_the_ticket_escalated_before_searching() -> None:
+    case = EvalCase(
+        case_id="T-3",
+        message="x",
+        expected_category="delivery_delay",
+        expected_action="escalated",
+        relevant_passages=frozenset({"shipping_policy__tracking"}),
+    )
+    r = score_result(case, EvalResult("T-3", 1.0, {"completed": True}))
+    assert r.retrieval_hit is None
