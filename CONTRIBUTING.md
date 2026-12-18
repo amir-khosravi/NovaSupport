@@ -29,6 +29,7 @@ Use `uv`. Never `pip install` into the project.
 |---|---|
 | `src/novasupport/api/` | FastAPI intake, SSE stream, static UI |
 | `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
+| `src/novasupport/ticket_worker/` | Ticket worker: runs whole workflows in-process with a PostgreSQL checkpointer (ADR 0008, being rolled out) |
 | `src/novasupport/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
 | `src/novasupport/agents/` | Claude calls: triage (category and claims), responder |
 | `src/novasupport/policy/` | Deterministic resolution rules: action and refund amount |
