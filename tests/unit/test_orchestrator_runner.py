@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from novasupport.orchestrator import failure as failure_module
 from novasupport.orchestrator import runner as runner_module
 from novasupport.orchestrator.runner import OrchestratorRunner
 from novasupport.streaming.schemas import TicketCreatedEvent
@@ -66,7 +67,7 @@ async def test_crashed_workflow_is_saved_as_failed_and_announced(
         emitted.append({"step": step, "done": done, "data": data})
 
     monkeypatch.setattr(runner_module, "workflow", _CapturingWorkflow(TimeoutError("no result")))
-    monkeypatch.setattr(runner_module, "emit_step", fake_emit)
+    monkeypatch.setattr(failure_module, "emit_step", fake_emit)
     ticket = _ticket()
 
     await _runner(repo)._run_workflow(ticket)
