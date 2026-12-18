@@ -50,7 +50,7 @@ def test_every_category_has_a_retrieval_query() -> None:
 
 @pytest.mark.parametrize("case", EVAL_DATASET, ids=lambda c: c.case_id)
 def test_eval_cases_use_the_shared_vocabulary(case) -> None:
-    assert case.expected_category in CATEGORIES
+    assert case.accepted_categories <= CATEGORIES
     # "escalated" is the workflow's outcome when a person must take the ticket.
     assert case.expected_action in ACTIONS | {"escalated"}
 

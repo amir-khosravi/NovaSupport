@@ -68,6 +68,8 @@ New code should move toward these; do not add code that moves away from them.
 - Bug fixes start with a failing test that reproduces the bug.
 - A change to a prompt or model needs an evaluation run on the pull request (the LLM evaluation
   workflow posts its results in the job summary).
+- Evaluation cases live in `data/evaluation/cases.json`. A policy rule change updates the cases it
+  affects in the same pull request; `tests/unit/test_evaluation_dataset.py` names them.
 - A significant design choice gets an ADR in `docs/adr/` (copy `docs/adr/template.md`).
 - Keep `README.md` true: it must not claim anything the code does not do.
 - Definition of done: CI green (lint, format, types, unit and integration tests), docs updated.
