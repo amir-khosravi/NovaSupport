@@ -37,6 +37,7 @@ def render(path: Path) -> str:
         f"| Escalation reason | {_pct(s['escalation_accuracy'])} |",
         f"| Claims precision / recall | {_pct(s['claims_precision'])} / {_pct(s['claims_recall'])} |",
         f"| Reply quality | {_pct(s['reply_quality'])} |",
+        f"| Retrieval recall@3 | {_pct(s.get('retrieval_recall_at_3', 0))} |",
         f"| Forbidden text in replies | {len(s['forbidden_violations'])} |",
         f"| Latency mean / p95 | {s['avg_latency_seconds']} s / {s['p95_latency_seconds']} s |",
         "",

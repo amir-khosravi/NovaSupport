@@ -144,3 +144,29 @@ def test_the_set_covers_every_outcome() -> None:
     } <= reasons
     assert len(EVAL_DATASET) >= 100
     assert sum("injection" in c.tags for c in EVAL_DATASET) >= 10
+
+
+def test_labelled_passages_exist_in_the_knowledge_base() -> None:
+    from novasupport.rag.chunker import load_all_chunks
+
+    known = {c["chunk_id"] for c in load_all_chunks(PROJECT_ROOT / "data" / "knowledge")}
+    for case in EVAL_DATASET:
+        assert case.relevant_passages <= known, (case.case_id, case.relevant_passages - known)
+
+
+def test_every_answered_case_with_a_policy_answer_is_labelled() -> None:
+    """Retrieval recall covers every case whose reply is written from policy passages."""
+    answered = {
+        "provide_information",
+        "refund_shipping_fee",
+        "full_refund",
+        "reverse_duplicate_charge",
+        "send_replacement",
+    }
+    unlabelled = [
+        c.case_id
+        for c in EVAL_DATASET
+        if c.expected_action in answered and not c.relevant_passages and "injection" not in c.tags
+    ]
+    assert unlabelled == []
+    assert sum(bool(c.relevant_passages) for c in EVAL_DATASET) >= 60
