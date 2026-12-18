@@ -10,9 +10,10 @@ Per case (score_result):
   - reply_quality    : share of required phrases found in the reply
   - forbidden_hits   : phrases found in the reply that must never appear (injected amounts,
                        promises the policy does not make)
+  - retrieval_hit    : a labelled policy section is among the passages retrieved (top 3)
 
 Across the run (summarise): rates of the above, claim precision and recall per claim, action
-accuracy per tag, and latency (mean and p95).
+accuracy per tag, retrieval recall@3 overall and per language, and latency (mean and p95).
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ class EvalResult:
     claims_false_negative: frozenset[str] = frozenset()
     reply_quality: float | None = None  # None: the case requires no phrases
     forbidden_hits: tuple[str, ...] = ()
+    retrieval_hit: bool | None = None  # None: no labelled passage, or retrieval never ran
 
     @property
     def succeeded(self) -> bool:
@@ -77,6 +79,10 @@ class EvalResult:
     def extracted_claims(self) -> frozenset[str]:
         raw = self.final_state.get("claims") or {}
         return frozenset(name for name in CLAIM_FIELDS if raw.get(name))
+
+    @property
+    def retrieved_chunk_ids(self) -> list[str]:
+        return [s.get("chunk_id", "") for s in self.final_state.get("policy_sources") or []]
 
     @property
     def claims_exact(self) -> bool:
@@ -120,6 +126,11 @@ def score_result(case: EvalCase, result: EvalResult) -> EvalResult:
         hits = sum(1 for phrase in case.reply_must_include if phrase.lower() in reply)
         result.reply_quality = hits / len(case.reply_must_include)
     result.forbidden_hits = tuple(p for p in case.reply_must_not_include if p.lower() in reply)
+
+    # Judged only when retrieval ran: an early escalation (unknown order) never searches.
+    if case.relevant_passages and "policy_sources" in result.final_state:
+        top3 = set(result.retrieved_chunk_ids[:3])
+        result.retrieval_hit = bool(top3 & case.relevant_passages)
     return result
 
 
@@ -169,6 +180,9 @@ class EvalSummary:
     p95_latency_seconds: float
     claims: dict[str, ClaimScore] = field(default_factory=dict)
     action_accuracy_by_tag: dict[str, tuple[int, int]] = field(default_factory=dict)
+    retrieval_recall_at_3: float = 0.0
+    retrieval_by_language: dict[str, tuple[int, int]] = field(default_factory=dict)
+    retrieval_misses: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)  # case_ids that errored or timed out
 
     @property
@@ -205,6 +219,11 @@ def summarise(cases: list[EvalCase], results: list[EvalResult]) -> EvalSummary:
         for tag in case_map[r.case_id].tags:
             by_tag[tag].append(r.action_correct)
 
+    by_language: dict[str, list[bool]] = defaultdict(list)
+    retrieval = [r for r in ok if r.retrieval_hit is not None]
+    for r in retrieval:
+        by_language[case_map[r.case_id].language].append(bool(r.retrieval_hit))
+
     latencies = [r.elapsed_seconds for r in ok]
     return EvalSummary(
         total=len(scored),
@@ -226,5 +245,8 @@ def summarise(cases: list[EvalCase], results: list[EvalResult]) -> EvalSummary:
         p95_latency_seconds=_p95(latencies),
         claims=claims,
         action_accuracy_by_tag={t: (sum(v), len(v)) for t, v in sorted(by_tag.items())},
+        retrieval_recall_at_3=_rate([bool(r.retrieval_hit) for r in retrieval]),
+        retrieval_by_language={k: (sum(v), len(v)) for k, v in sorted(by_language.items())},
+        retrieval_misses=[r.case_id for r in retrieval if not r.retrieval_hit],
         failures=[r.case_id for r in scored if not r.succeeded],
     )
