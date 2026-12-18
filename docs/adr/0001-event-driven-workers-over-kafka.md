@@ -1,6 +1,6 @@
 # 0001. Run ticket steps on Kafka workers
 
-- Status: accepted
+- Status: superseded by 0008
 - Date: 2026-12-16 (records a choice made during the initial build)
 
 ## Context
