@@ -10,6 +10,7 @@ Run: python -m novasupport.rag.indexer
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 from qdrant_client import QdrantClient
@@ -54,6 +55,38 @@ def _recreate_collection(client: QdrantClient) -> None:
     )
 
 
+def _table_rows_as_lines(text: str) -> str:
+    """
+    Markdown tables as plain lines: "| Clothing | 30 days |" becomes "Clothing: 30 days".
+
+    The separator rows ("|-----|-----|") and pipes are dozens of tokens that carry no
+    meaning but count against the embedding model's 256-token window and blur the vector.
+    """
+    lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+                continue
+            lines.append(": ".join(c for c in cells if c))
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def embedding_text(chunk: dict) -> str:
+    """
+    The text that is embedded for a chunk: the document title, then the section, with
+    tables flattened to lines.
+
+    A section alone can lack the words a customer uses: "Return Window" is a table of
+    product types and days that never says "return policy". Prefixing the document
+    title puts the topic into every chunk's vector. The stored passage stays unchanged.
+    """
+    return f"{chunk['title']}\n\n{_table_rows_as_lines(chunk['text'])}"
+
+
 def index_policies(
     knowledge_dir: Path = KNOWLEDGE_DIR,
     batch_size: int = 32,
@@ -75,7 +108,7 @@ def index_policies(
     )
 
     # Embed in batches
-    texts = [c["text"] for c in chunks]
+    texts = [embedding_text(c) for c in chunks]
     all_vectors: list[list[float]] = []
 
     for start in range(0, len(texts), batch_size):
