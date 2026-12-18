@@ -107,9 +107,9 @@ def search(
             }
         )
 
+    # The query can be the customer's message, so it is never logged.
     logger.debug(
-        "RAG search query=%r  hits=%d  top_score=%.3f",
-        query[:60],
+        "RAG search  hits=%d  top_score=%.3f",
         len(results),
         results[0]["relevance_score"] if results else 0.0,
     )
@@ -117,22 +117,46 @@ def search(
 
 
 class PolicyRetriever:
-    """Wrapper around search() that builds a query from structured ticket inputs."""
+    """
+    Finds the policy passages for one ticket.
+
+    Two searches, merged by score: the customer's own message, so a question like "Do you
+    offer a warranty?" gets the warranty policy, and a fixed query for the ticket's
+    category, so the rule that decides the outcome (e.g. express compensation) is found
+    even when the message is short, vague or in a language the English embedding model
+    handles poorly.
+    """
 
     def retrieve(
         self,
         category: str,
         shipping_method: str = "standard",
+        message: str = "",
         top_k: int = 3,
     ) -> list[dict]:
-        query = CATEGORY_QUERIES.get(category, CATEGORY_QUERIES[TicketCategory.GENERAL_INQUIRY])
+        category_query = CATEGORY_QUERIES.get(
+            category, CATEGORY_QUERIES[TicketCategory.GENERAL_INQUIRY]
+        )
         if category == TicketCategory.DELIVERY_DELAY and shipping_method == "express":
-            query = EXPRESS_DELAY_QUERY
+            category_query = EXPRESS_DELAY_QUERY
+
+        queries = [category_query]
+        if message.strip():
+            queries.insert(0, message.strip())
+
+        best: dict[str, dict] = {}
+        for query in queries:
+            for hit in search(query, top_k=top_k):
+                key = hit.get("chunk_id") or hit["passage"]
+                if key not in best or hit["relevance_score"] > best[key]["relevance_score"]:
+                    best[key] = hit
+        merged = sorted(best.values(), key=lambda h: h["relevance_score"], reverse=True)[:top_k]
 
         logger.info(
-            "RAG retrieve  category=%s  shipping=%s  query=%r",
+            "RAG retrieve  category=%s  shipping=%s  with_message=%s  hits=%d",
             category,
             shipping_method,
-            query,
+            bool(message.strip()),
+            len(merged),
         )
-        return search(query, top_k=top_k)
+        return merged

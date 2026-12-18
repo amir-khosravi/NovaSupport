@@ -223,6 +223,22 @@ class TestOrchestratorGraph:
         assert len(final["policy_sources"]) >= 1
         assert final["policy_sources"][0]["policy_id"] == "express_delivery_policy"
 
+    async def test_policy_search_receives_the_customer_message(self):
+        """Retrieval searches with the customer's own question, not only the category."""
+        ctx, _ = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
+        payloads: dict[str, dict] = {}
+        original_send = ctx.producer.send
+
+        async def recording_send(topic, cmd, key=None):
+            payloads[cmd.task_type] = cmd.payload
+            await original_send(topic, cmd, key)
+
+        ctx.producer.send = recording_send
+        state = _base_state()
+        await build_graph().ainvoke(state, config={"configurable": {"ctx": ctx}})
+
+        assert payloads["retrieve_policy"]["message"] == state["message"]
+
 
 # ── Routing logic tests ───────────────────────────────────────────────────────
 

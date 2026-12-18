@@ -371,6 +371,7 @@ async def retrieve_policy_node(state: WorkflowState, config: RunnableConfig) -> 
         payload={
             "category": state.get("triage_category", "general_inquiry"),
             "shipping_method": state.get("order_shipping_method", "standard"),
+            "message": state.get("message", ""),
         },
     )
     data = result.result or {}
