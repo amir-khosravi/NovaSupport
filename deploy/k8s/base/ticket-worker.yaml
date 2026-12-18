@@ -63,14 +63,11 @@ spec:
       containers:
         - name: ticket-worker
           image: novasupport
-          command: ["python", "-m", "novasupport.worker"]
-          # $(POD_NAME) is expanded by Kubernetes, so each pod logs its own worker ID
-          args: ["--id", "$(POD_NAME)", "--count", "3"]
+          command: ["python", "-m", "novasupport.ticket_worker"]
           env:
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
+            # Tickets processed at once per pod (one Kafka consumer each)
+            - name: WORKER_CONCURRENCY
+              value: "3"
           envFrom:
             - configMapRef:
                 name: novasupport-config
