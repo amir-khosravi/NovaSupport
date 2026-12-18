@@ -15,6 +15,8 @@ on:
       - "src/novasupport/orchestrator/graph.py"
       - "tests/evaluation/**"
       - "data/knowledge/**"
+      - "data/evaluation/**"
+      - "scripts/generate_operational_data.py"
       - ".github/workflows/eval.yml"
   workflow_dispatch:
 
@@ -132,12 +134,12 @@ jobs:
 
       - name: Write the results to the job summary
         if: always() && steps.key.outputs.present == 'true'
-        run: uv run python scripts/eval_summary.py evaluation_report_no_db.json evaluation_report_full.json >> "$GITHUB_STEP_SUMMARY"
+        run: uv run python scripts/eval_summary.py evaluation_report.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the evaluation reports
         if: always() && steps.key.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: evaluation-reports
-          path: evaluation_report_*.json
+          path: evaluation_report.json
           if-no-files-found: ignore
