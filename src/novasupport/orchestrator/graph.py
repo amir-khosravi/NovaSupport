@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -601,8 +602,12 @@ def route_after_quality(state: WorkflowState) -> str:
 # ── Graph assembly ────────────────────────────────────────────────────────────
 
 
-def build_graph() -> CompiledStateGraph:
-    """Assemble and return the compiled LangGraph workflow."""
+def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+    """Assemble and return the compiled LangGraph workflow.
+
+    With a checkpointer, the state is saved after every step under the config's
+    `thread_id` (the workflow ID), so a later run with the same ID resumes from there.
+    """
     graph = StateGraph(WorkflowState)
 
     # Nodes
@@ -650,7 +655,7 @@ def build_graph() -> CompiledStateGraph:
     graph.add_edge("complete_ticket", END)
     graph.add_edge("escalate_ticket", END)
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 # Module-level compiled graph
