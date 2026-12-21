@@ -11,7 +11,7 @@ NovaSupport runs in three ways:
 ```
 deploy/
 ├── k8s/
-│   ├── base/              app services: api, orchestrator, worker (+HPA), mcp-server, init job
+│   ├── base/              app services: api, ticket-worker (+HPA), mcp-server, init job
 │   ├── infra/             in-cluster PostgreSQL, Redis, Redpanda (Kafka), Qdrant
 │   └── overlays/
 │       ├── local/         kind: 1 replica each, demo secret, local image
@@ -25,7 +25,7 @@ deploy/
 - **Startup order.** Each pod has an init container that waits until its dependencies (Kafka, PostgreSQL, Redis, Qdrant, MCP) accept connections. This replaces compose's `depends_on`.
 - **One-shot setup.** The `novasupport-init` Job applies the database schema, creates the Kafka topics and seeds demo data. Jobs are immutable, so it is deleted and recreated on every deploy.
 - **Health checks.** The API has a liveness probe (`/health`) and a readiness probe (`/health/ready`, which checks the database). The MCP server uses TCP probes.
-- **Scaling.** Workers scale from 2 to 6 pods on CPU with a HorizontalPodAutoscaler. The API keeps at least one pod during node drains (PodDisruptionBudget) and rolls out with zero unavailable pods.
+- **Scaling.** Ticket workers scale from 2 to 4 pods on CPU with a HorizontalPodAutoscaler; 4 pods × 3 consumers matches the 12 partitions of `ticket.created`. Consumer lag (KEDA) would be the better signal and is planned. Any pod can resume any ticket from its PostgreSQL checkpoint. The API keeps at least one pod during node drains (PodDisruptionBudget) and rolls out with zero unavailable pods.
 - **Security.** Containers run as a non-root user with all Linux capabilities dropped and privilege escalation disabled. Secrets are never stored in the repository.
 - **Monitoring.** API pods carry Prometheus scrape annotations for `/metrics`; on AKS, Container Insights sends node and pod metrics and logs to Log Analytics.
 

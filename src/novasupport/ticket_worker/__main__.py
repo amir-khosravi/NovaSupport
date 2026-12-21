@@ -16,6 +16,7 @@ from novasupport.config.settings import settings
 from novasupport.orchestrator.graph import build_graph
 from novasupport.orchestrator.steps import InProcessStepRunner
 from novasupport.persistence.workflow_repository import WorkflowRepository
+from novasupport.streaming.producer import KafkaEventProducer
 from novasupport.ticket_worker.checkpointer import postgres_checkpointer
 from novasupport.ticket_worker.service import TicketWorker
 from novasupport.worker.handlers import registry  # registers all handlers
@@ -45,6 +46,8 @@ async def main() -> None:
     if not repo.is_connected:
         raise RuntimeError("The ticket worker needs PostgreSQL to record workflow state")
     redis = await _connect_redis()
+    producer = KafkaEventProducer()
+    await producer.start()
 
     async with postgres_checkpointer(max_size=settings.worker.concurrency + 2) as checkpointer:
         worker = TicketWorker(
@@ -52,6 +55,7 @@ async def main() -> None:
             steps=InProcessStepRunner(registry, timeout=settings.worker.task_timeout_seconds),
             repo=repo,
             redis=redis,
+            producer=producer,
         )
         await worker.start()
         logger.info("Registered step handlers: %s", registry.registered_types)
@@ -69,6 +73,7 @@ async def main() -> None:
             pass
         finally:
             await worker.stop()
+            await producer.stop()
             await repo.close()
             if redis is not None:
                 await redis.aclose()

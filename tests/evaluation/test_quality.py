@@ -43,7 +43,7 @@ REPORT_PATH = "evaluation_report.json"
 @pytest.fixture(scope="module")
 async def summary() -> EvalSummary:
     """Run every case once; all tests below read the same results."""
-    async with EvalRunner(worker_count=4, case_timeout=90.0) as runner:
+    async with EvalRunner(case_timeout=90.0) as runner:
         results = await runner.run(EVAL_DATASET, concurrency=4)
     result = summarise(EVAL_DATASET, results)
     print_report(EVAL_DATASET, results, result)

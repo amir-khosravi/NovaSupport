@@ -1,8 +1,10 @@
 """
 Evaluation runner.
 
-Runs a batch of EvalCases through the full LangGraph workflow
-(with real Kafka + Workers) and returns EvalResults.
+Runs a batch of EvalCases through the full LangGraph workflow, with every step running
+in this process exactly as it does in a ticket worker (ADR 0008): real Claude calls,
+real MCP lookups, real Qdrant search. Kafka is not involved, because the evaluation
+measures the workflow, not the message transport.
 
 Usage:
     import asyncio
@@ -10,8 +12,8 @@ Usage:
     from novasupport.evaluation.dataset import EVAL_DATASET
 
     async def main():
-        runner = EvalRunner()
-        results = await runner.run(EVAL_DATASET, concurrency=4)
+        async with EvalRunner() as runner:
+            results = await runner.run(EVAL_DATASET, concurrency=4)
 
     asyncio.run(main())
 """
@@ -28,11 +30,9 @@ from langchain_core.runnables import RunnableConfig
 from novasupport.config.settings import settings
 from novasupport.evaluation.metrics import EvalResult
 from novasupport.orchestrator.graph import WorkflowContext, build_graph
-from novasupport.orchestrator.result_bus import ResultBus
-from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.orchestrator.steps import InProcessStepRunner
 from novasupport.streaming.schemas import new_id
 from novasupport.worker.handlers import registry
-from novasupport.worker.service import WorkerService
 
 if TYPE_CHECKING:
     from novasupport.evaluation.dataset import EvalCase
@@ -41,86 +41,29 @@ logger = logging.getLogger(__name__)
 
 # How long to wait for a single case to complete before marking it as a timeout
 CASE_TIMEOUT_SECONDS = 90.0
-# Worker count started for the evaluation run
-WORKER_COUNT = 3
 
 
 class EvalRunner:
     """
-    Manages the Kafka + Worker infrastructure for a batch evaluation run.
+    Runs evaluation cases through the workflow.
 
     Lifecycle:
         async with EvalRunner() as runner:
             results = await runner.run(cases)
     """
 
-    def __init__(
-        self,
-        bootstrap_servers: str | None = None,
-        worker_count: int = WORKER_COUNT,
-        case_timeout: float = CASE_TIMEOUT_SECONDS,
-    ) -> None:
-        self._bootstrap = bootstrap_servers or settings.kafka.bootstrap_servers
-        self._worker_count = worker_count
+    def __init__(self, case_timeout: float = CASE_TIMEOUT_SECONDS) -> None:
         self._case_timeout = case_timeout
-
-        self._producer: KafkaEventProducer | None = None
-        self._result_bus: ResultBus | None = None
-        self._workers: list[WorkerService] = []
-        self._worker_tasks: list[asyncio.Task] = []
+        self._ctx = WorkflowContext(
+            steps=InProcessStepRunner(registry, timeout=settings.worker.task_timeout_seconds)
+        )
+        self._graph = build_graph()
 
     async def __aenter__(self) -> EvalRunner:
-        await self._start()
         return self
 
-    async def __aexit__(self, *_) -> None:
-        await self._stop()
-
-    async def _start(self) -> None:
-        group_id = f"eval-workers-{new_id()[:8]}"
-        result_group = f"eval-results-{new_id()[:8]}"
-
-        self._producer = KafkaEventProducer(bootstrap_servers=self._bootstrap)
-        await self._producer.start()
-
-        self._result_bus = ResultBus()
-        await self._result_bus.start(
-            group_id=result_group,
-            bootstrap_servers=self._bootstrap,
-        )
-
-        for i in range(self._worker_count):
-            worker = WorkerService(
-                worker_id=f"eval-worker-{i + 1}",
-                registry=registry,
-                group_id=group_id,
-                bootstrap_servers=self._bootstrap,
-                auto_offset_reset="latest",
-            )
-            await worker.start()
-            task = asyncio.create_task(worker.run(), name=f"eval-worker-{i + 1}")
-            self._workers.append(worker)
-            self._worker_tasks.append(task)
-
-        # Let consumers settle their partition assignments
-        await asyncio.sleep(1.5)
-        logger.info(
-            "EvalRunner started: %d workers, bootstrap=%s",
-            self._worker_count,
-            self._bootstrap,
-        )
-
-    async def _stop(self) -> None:
-        for task in self._worker_tasks:
-            task.cancel()
-        await asyncio.gather(*self._worker_tasks, return_exceptions=True)
-        for worker in self._workers:
-            await worker.stop()
-        if self._result_bus:
-            await self._result_bus.stop()
-        if self._producer:
-            await self._producer.stop()
-        logger.info("EvalRunner stopped.")
+    async def __aexit__(self, *_: object) -> None:
+        return None
 
     async def _run_case(self, case: EvalCase) -> EvalResult:
         """Run a single EvalCase through the graph and return an EvalResult."""
@@ -134,19 +77,12 @@ class EvalRunner:
             "language": case.language,
         }
 
-        if self._producer is None or self._result_bus is None:
-            raise RuntimeError("Call start() before running cases")
-        ctx = WorkflowContext(
-            producer=self._producer,
-            result_bus=self._result_bus,
-        )
-        config: RunnableConfig = {"configurable": {"ctx": ctx}}
-        graph = build_graph()
+        config: RunnableConfig = {"configurable": {"ctx": self._ctx}}
 
         t0 = time.monotonic()
         try:
             final = await asyncio.wait_for(
-                graph.ainvoke(initial_state, config=config),
+                self._graph.ainvoke(initial_state, config=config),
                 timeout=self._case_timeout,
             )
             elapsed = time.monotonic() - t0

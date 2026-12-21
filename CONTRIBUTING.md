@@ -1,8 +1,9 @@
 # NovaSupport
 
 Event-driven support platform for e-commerce tickets. A FastAPI service takes tickets,
-a LangGraph orchestrator drives each ticket through steps, and Kafka workers run those
-steps (Claude for language, PostgreSQL through MCP for order data, Qdrant for policy RAG).
+and ticket workers run each ticket's LangGraph workflow in-process, with its state
+checkpointed in PostgreSQL (Claude for language, PostgreSQL through MCP for order data,
+Qdrant for policy RAG). Kafka carries tickets in and outcomes out.
 
 This file holds the rules for changing the code. How to run the system for a demo is in
 `README.md`; design decisions and their reasons are in `docs/adr/`.
@@ -29,7 +30,7 @@ Use `uv`. Never `pip install` into the project.
 |---|---|
 | `src/novasupport/api/` | FastAPI intake, SSE stream, static UI |
 | `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
-| `src/novasupport/ticket_worker/` | Ticket worker: runs whole workflows in-process with a PostgreSQL checkpointer (ADR 0008, being rolled out) |
+| `src/novasupport/ticket_worker/` | Ticket worker: runs whole workflows in-process with a PostgreSQL checkpointer (ADR 0008) |
 | `src/novasupport/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
 | `src/novasupport/agents/` | Claude calls: triage (category and claims), responder |
 | `src/novasupport/policy/` | Deterministic resolution rules: action and refund amount |
@@ -59,8 +60,9 @@ New code should move toward these; do not add code that moves away from them.
 
 - The LLM extracts facts and writes replies; deterministic, unit-tested Python decides the action
   and the refund amount.
-- Workflow state is durable (LangGraph checkpointer in PostgreSQL), so any orchestrator replica
-  can continue any ticket.
+- Workflow state is durable (LangGraph checkpointer in PostgreSQL), so any ticket worker can
+  continue any ticket. The old step-per-message path (orchestrator, result bus, step workers)
+  is being removed; do not build on it.
 
 ## Working conventions
 

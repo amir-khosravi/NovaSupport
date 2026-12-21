@@ -15,7 +15,14 @@ from tenacity import wait_none
 
 from novasupport.orchestrator.graph import build_graph
 from novasupport.orchestrator.steps import InProcessStepRunner
-from novasupport.streaming.schemas import AgentCommand, TaskType, TicketCreatedEvent, new_id
+from novasupport.streaming.schemas import (
+    AgentCommand,
+    TaskType,
+    TicketCompletedEvent,
+    TicketCreatedEvent,
+    TicketEscalatedEvent,
+    new_id,
+)
 from novasupport.ticket_worker.service import TicketWorker
 from novasupport.worker.registry import HandlerRegistry
 from tests.unit.test_orchestrator_graph import EXPRESS_DELAY_RESPONSES
@@ -36,13 +43,19 @@ def _ticket() -> TicketCreatedEvent:
     )
 
 
-def _registry(calls: Counter, crash_on: str | None = None, fail_on: str | None = None):
+def _registry(
+    calls: Counter,
+    crash_on: str | None = None,
+    fail_on: str | None = None,
+    responses: dict | None = None,
+):
+    responses = responses or EXPRESS_DELAY_RESPONSES
     registry = HandlerRegistry()
     for task_type in TaskType:
-        if task_type.value not in EXPRESS_DELAY_RESPONSES:
+        if task_type.value not in responses:
             continue
 
-        async def handler(cmd: AgentCommand, data=EXPRESS_DELAY_RESPONSES[task_type.value]):
+        async def handler(cmd: AgentCommand, data=responses[task_type.value]):
             calls[cmd.task_type] += 1
             if cmd.task_type == crash_on:
                 raise Crash()
@@ -54,12 +67,21 @@ def _registry(calls: Counter, crash_on: str | None = None, fail_on: str | None =
     return registry
 
 
-def _worker(saver, registry, repo=None) -> TicketWorker:
+def _worker(saver, registry, repo=None, producer=None) -> TicketWorker:
     return TicketWorker(
         graph=build_graph(checkpointer=saver),
         steps=InProcessStepRunner(registry, timeout=5.0, retry_wait=wait_none()),
         repo=repo,
+        producer=producer,
     )
+
+
+class FakeProducer:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, object]] = []
+
+    async def send(self, topic: str, event: object, key: str | None = None) -> None:
+        self.sent.append((topic, event))
 
 
 async def test_a_ticket_runs_to_a_terminal_state() -> None:
@@ -129,3 +151,55 @@ async def test_tickets_run_concurrently_on_one_worker() -> None:
 def test_the_worker_needs_a_checkpointer() -> None:
     with pytest.raises(ValueError, match="checkpointer"):
         TicketWorker(graph=build_graph(), steps=AsyncMock(), repo=None)
+
+
+async def test_a_completed_ticket_is_published_on_ticket_completed() -> None:
+    producer = FakeProducer()
+    ticket = _ticket()
+
+    await _worker(InMemorySaver(), _registry(Counter()), producer=producer).handle_ticket(ticket)
+
+    [(topic, event)] = producer.sent
+    assert topic == "ticket.completed"
+    assert isinstance(event, TicketCompletedEvent)
+    assert event.workflow_id == ticket.workflow_id
+    assert event.resolution["action"] == "refund_shipping_fee"
+    assert event.resolution["refund_amount"] == "24.99"
+    assert event.sources and event.sources[0].source == "express_delivery_policy"
+
+
+async def test_an_escalated_ticket_is_published_on_ticket_escalated() -> None:
+    producer = FakeProducer()
+    not_found = {**EXPRESS_DELAY_RESPONSES, "get_order": {"found": False}}
+
+    await _worker(
+        InMemorySaver(), _registry(Counter(), responses=not_found), producer=producer
+    ).handle_ticket(_ticket())
+
+    [(topic, event)] = producer.sent
+    assert topic == "ticket.escalated"
+    assert isinstance(event, TicketEscalatedEvent)
+    assert event.escalation_reason
+
+
+async def test_a_failed_ticket_is_handed_to_a_person() -> None:
+    producer = FakeProducer()
+
+    await _worker(
+        InMemorySaver(), _registry(Counter(), fail_on="get_order"), AsyncMock(), producer
+    ).handle_ticket(_ticket())
+
+    [(topic, event)] = producer.sent
+    assert topic == "ticket.escalated"
+    assert event.escalation_reason == "failed: TaskFailedError"
+
+
+async def test_a_redelivered_finished_ticket_publishes_its_outcome_again() -> None:
+    saver = InMemorySaver()
+    ticket = _ticket()
+    producer = FakeProducer()
+    await _worker(saver, _registry(Counter()), producer=producer).handle_ticket(ticket)
+
+    await _worker(saver, _registry(Counter()), producer=producer).handle_ticket(ticket)
+
+    assert [topic for topic, _ in producer.sent] == ["ticket.completed", "ticket.completed"]
