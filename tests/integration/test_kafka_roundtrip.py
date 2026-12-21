@@ -15,13 +15,7 @@ from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 from novasupport.config.settings import settings
 from novasupport.streaming.producer import KafkaEventProducer
 from novasupport.streaming.schemas import (
-    AgentCommand,
-    AgentResult,
-    TaskStatus,
-    TaskType,
     TicketCreatedEvent,
-    deserialize_command,
-    deserialize_result,
     deserialize_ticket_created,
     new_id,
     serialize,
@@ -121,48 +115,6 @@ class TestKafkaRoundtrip:
         assert restored.event_id == event.event_id
         assert "refund" in restored.message
 
-    async def test_agent_command_roundtrip(self):
-        """AgentCommand with payload survives Kafka roundtrip."""
-        corr_id = new_id()
-        cmd = AgentCommand(
-            workflow_id="WF-001",
-            ticket_id="TKT-0001",
-            task_type=TaskType.TRIAGE_TICKET,
-            payload={"message": "My order is late.", "language": "en"},
-            correlation_id=corr_id,
-        )
-        raw = serialize(cmd)
-        received = await _send_and_receive(raw)
-        restored = deserialize_command(received)
-
-        assert restored.task_type == "triage_ticket"
-        assert restored.correlation_id == corr_id
-        assert restored.payload["language"] == "en"
-
-    async def test_agent_result_roundtrip(self):
-        """AgentResult with nested result dict survives Kafka roundtrip."""
-        result = AgentResult(
-            workflow_id="WF-001",
-            ticket_id="TKT-0001",
-            task_id="TASK-001",
-            task_type=TaskType.TRIAGE_TICKET,
-            status=TaskStatus.COMPLETED,
-            result={
-                "category": "delivery_delay",
-                "priority": "high",
-                "requires_order_lookup": True,
-                "requires_policy_retrieval": True,
-            },
-            correlation_id="CORR-001",
-        )
-        raw = serialize(result)
-        received = await _send_and_receive(raw)
-        restored = deserialize_result(received)
-
-        assert restored.is_success()
-        assert restored.result["category"] == "delivery_delay"
-        assert restored.result["requires_policy_retrieval"] is True
-
     async def test_producer_context_manager(self):
         """KafkaEventProducer works as async context manager."""
         event = TicketCreatedEvent(
@@ -192,7 +144,7 @@ class TestKafkaRoundtrip:
         try:
             for _ in range(3):
                 meta = await producer.send_and_wait(
-                    settings.kafka.command_topic,
+                    settings.kafka.ticket_topic,
                     value=b"{}",
                     key=wf_id,
                 )

@@ -291,7 +291,7 @@ Full guide: **[deploy/README.md](deploy/README.md)**
 | 🔌 Data Protocol | MCP | Tool-based PostgreSQL access |
 | 🐘 Operational DB | PostgreSQL 16 | Orders · Customers · Payments |
 | 🔍 Vector DB | Qdrant 1.9 | Policy RAG (73 chunks) |
-| 🔴 Cache | Redis 7 | SSE pub/sub + idempotency |
+| 🔴 Cache | Redis 7 | SSE pub/sub for workflow step events |
 | 📊 Monitoring | Prometheus + Grafana | Metrics · Dashboards |
 
 ---

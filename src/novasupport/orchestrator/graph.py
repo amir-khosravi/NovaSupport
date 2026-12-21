@@ -1,5 +1,5 @@
 """
-NovaSupport LangGraph Orchestrator — ticket resolution workflow.
+NovaSupport ticket resolution workflow (LangGraph), run by the ticket worker.
 
 Graph topology (Phase 7: parallel context fetching):
 
@@ -34,8 +34,7 @@ fetch_context_node runs its four lookups concurrently, so its latency is the slo
 lookup, not the sum.
 
 WorkflowContext (passed via LangGraph config["configurable"]["ctx"]) holds:
-  - steps: StepRunner, which runs each step over Kafka or in this process
-    (novasupport.orchestrator.steps)
+  - steps: StepRunner, which runs each step (novasupport.orchestrator.steps)
   - repo: WorkflowRepository | None  (None disables DB persistence)
   - redis: step-event publisher for the SSE stream (None disables it)
 """
@@ -44,7 +43,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 
 from langchain_core.runnables import RunnableConfig
@@ -53,17 +52,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from novasupport.observability.metrics import inc_workflows_completed, inc_workflows_escalated
-from novasupport.orchestrator.result_bus import ResultBus
 from novasupport.orchestrator.state import WorkflowState
 from novasupport.orchestrator.step_events import emit_step
 from novasupport.orchestrator.steps import (
-    KafkaStepRunner,
     StepRunner,
     TaskFailedError,  # noqa: F401  re-exported: callers catch it from here
 )
 from novasupport.persistence.workflow_repository import WorkflowRecord, WorkflowRepository
 from novasupport.policy import CustomerClaims, OrderFacts, decide
-from novasupport.streaming.producer import KafkaEventProducer
 from novasupport.streaming.schemas import AgentResult, TaskType, TicketCategory
 
 logger = logging.getLogger(__name__)
@@ -73,26 +69,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class WorkflowContext:
-    """Holds shared infrastructure injected into every graph node.
+    """Holds shared infrastructure injected into every graph node."""
 
-    `steps` runs each step; when it is not given, steps go over Kafka through
-    `producer` and `result_bus` (ADR 0001). An InProcessStepRunner runs them in this
-    process instead (ADR 0008).
-    """
-
-    producer: KafkaEventProducer | None = None
-    result_bus: ResultBus | None = None
+    steps: StepRunner
     repo: WorkflowRepository | None = None  # None = DB persistence disabled
     redis: object = None  # None = step events disabled
-    steps: StepRunner = field(default=None)  # type: ignore[assignment]
-
-    def __post_init__(self) -> None:
-        if self.steps is None:
-            if self.producer is None or self.result_bus is None:
-                raise ValueError(
-                    "WorkflowContext needs a step runner, or a producer and result bus"
-                )
-            self.steps = KafkaStepRunner(self.producer, self.result_bus)
 
 
 async def _run_step(

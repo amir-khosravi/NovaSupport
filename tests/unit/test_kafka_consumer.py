@@ -12,7 +12,7 @@ from novasupport.streaming.consumer import KafkaEventConsumer
 
 def _record(offset: int) -> Any:
     r = MagicMock()
-    r.topic, r.partition, r.offset, r.value = "agent.commands", 0, offset, b"{}"
+    r.topic, r.partition, r.offset, r.value = "ticket.created", 0, offset, b"{}"
     return r
 
 
@@ -40,7 +40,7 @@ class _FakeAIOKafka:
 
 
 def _consumer(handler: Any, fake: _FakeAIOKafka, **kw: Any) -> KafkaEventConsumer:
-    c = KafkaEventConsumer("agent.commands", handler, group_id="g", retry_backoff_s=0, **kw)
+    c = KafkaEventConsumer("ticket.created", handler, group_id="g", retry_backoff_s=0, **kw)
     c._consumer = fake  # type: ignore[assignment]
     c._running = True
     return c
@@ -58,7 +58,7 @@ async def test_failed_message_is_redelivered_before_moving_on() -> None:
     await _consumer(flaky, fake).run()
 
     assert calls == [1, 1, 2]  # offset 1 retried before offset 2 is processed
-    assert fake.seeks == [(TopicPartition("agent.commands", 0), 1)]
+    assert fake.seeks == [(TopicPartition("ticket.created", 0), 1)]
 
 
 async def test_gives_up_after_max_attempts_and_hands_off() -> None:

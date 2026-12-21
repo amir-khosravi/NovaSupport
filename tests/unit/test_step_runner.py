@@ -1,7 +1,7 @@
 """
 InProcessStepRunner: the workflow runs its steps by calling the handlers directly
-(ADR 0008), with the same outcomes as the Kafka path: results, FAILED as an error,
-transient errors retried, independent steps run concurrently.
+(ADR 0008): results, FAILED as an error, transient errors retried, a hung step timed
+out, independent steps run concurrently.
 """
 
 from __future__ import annotations
@@ -109,8 +109,3 @@ async def test_independent_steps_run_concurrently() -> None:
     results = await _runner(registry).run_many("WF-1", "TKT-1", [(t, {}) for t in lookups])
 
     assert [r.result["task"] for r in results] == [t.value for t in lookups]
-
-
-def test_a_context_needs_a_way_to_run_steps() -> None:
-    with pytest.raises(ValueError, match="step runner"):
-        WorkflowContext()

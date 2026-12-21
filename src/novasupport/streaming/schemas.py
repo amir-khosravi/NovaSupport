@@ -151,19 +151,18 @@ class TicketCreatedEvent(BaseEvent):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Topic: agent.commands
+# Workflow steps (in-process, not published on Kafka since ADR 0008)
 # ──────────────────────────────────────────────────────────────────────────────
 
 
 class AgentCommand(BaseEvent):
     """
-    Published by the orchestrator to request one unit of work from the worker pool.
-    Workers consume these from agent.commands and execute the matching handler.
+    One unit of work in a workflow, dispatched to the matching handler by the
+    StepRunner. It keeps the event envelope so a step can be traced and logged
+    the same way as the events on Kafka.
 
-    correlation_id: copied into the AgentResult so the orchestrator can match
-                    which result belongs to which command.
-    causation_id:   the event_id that caused this command to be created
-                    (usually the TicketCreatedEvent or a previous AgentResult).
+    correlation_id: copied into the AgentResult, linking result to command.
+    causation_id:   the event_id that caused this command to be created.
     """
 
     event_type: EventType = EventType.AGENT_COMMAND
@@ -186,15 +185,9 @@ class AgentCommand(BaseEvent):
         return v
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Topic: agent.results
-# ──────────────────────────────────────────────────────────────────────────────
-
-
 class AgentResult(BaseEvent):
     """
-    Published by the worker after executing a task.
-    The orchestrator reads this to advance the workflow state.
+    The outcome of one AgentCommand, returned by the StepRunner to the graph.
 
     status = completed → result contains the task output
     status = failed    → error contains the failure description
@@ -242,7 +235,7 @@ class PolicySource(BaseModel):
 
 class TicketCompletedEvent(BaseEvent):
     """
-    Published by the orchestrator when the workflow reaches a terminal state.
+    Published by the ticket worker when the workflow reaches a terminal state.
     Contains the final customer-facing response and all supporting evidence.
     """
 
@@ -287,16 +280,6 @@ class TicketEscalatedEvent(BaseEvent):
 def serialize(event: BaseEvent) -> bytes:
     """Serialize an event to UTF-8 JSON bytes for Kafka producer."""
     return event.model_dump_json().encode("utf-8")
-
-
-def deserialize_command(data: bytes) -> AgentCommand:
-    """Deserialize raw Kafka bytes into an AgentCommand."""
-    return AgentCommand.model_validate_json(data)
-
-
-def deserialize_result(data: bytes) -> AgentResult:
-    """Deserialize raw Kafka bytes into an AgentResult."""
-    return AgentResult.model_validate_json(data)
 
 
 def deserialize_ticket_created(data: bytes) -> TicketCreatedEvent:

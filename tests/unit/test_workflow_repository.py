@@ -243,8 +243,7 @@ class TestGraphIntegration:
         mock_repo.save = AsyncMock()
 
         ctx = WorkflowContext(
-            producer=MagicMock(),
-            result_bus=MagicMock(),
+            steps=MagicMock(),
             repo=mock_repo,
         )
         state = {
@@ -276,8 +275,7 @@ class TestGraphIntegration:
         mock_repo.save = AsyncMock()
 
         ctx = WorkflowContext(
-            producer=MagicMock(),
-            result_bus=MagicMock(),
+            steps=MagicMock(),
             repo=mock_repo,
         )
         state = {
@@ -303,8 +301,7 @@ class TestGraphIntegration:
         from novasupport.orchestrator.graph import WorkflowContext, complete_ticket_node
 
         ctx = WorkflowContext(
-            producer=MagicMock(),
-            result_bus=MagicMock(),
+            steps=MagicMock(),
             repo=None,
         )
         state = {

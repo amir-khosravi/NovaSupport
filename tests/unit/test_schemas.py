@@ -14,8 +14,6 @@ from novasupport.streaming.schemas import (
     TicketCategory,
     TicketCompletedEvent,
     TicketCreatedEvent,
-    deserialize_command,
-    deserialize_result,
     deserialize_ticket_created,
     new_id,
     serialize,
@@ -198,35 +196,6 @@ class TestSerialization:
         assert restored.ticket_id == original.ticket_id
         assert restored.workflow_id == original.workflow_id
         assert restored.event_id == original.event_id
-
-    def test_command_roundtrip(self):
-        corr_id = new_id()
-        original = AgentCommand(
-            workflow_id="WF-001",
-            ticket_id="TKT-0001",
-            task_type=TaskType.TRIAGE_TICKET,
-            payload={"message": "test"},
-            correlation_id=corr_id,
-        )
-        raw = serialize(original)
-        restored = deserialize_command(raw)
-        assert restored.correlation_id == corr_id
-        assert restored.task_type == "triage_ticket"
-
-    def test_result_roundtrip(self):
-        original = AgentResult(
-            workflow_id="WF-001",
-            ticket_id="TKT-0001",
-            task_id="TASK-001",
-            task_type=TaskType.GET_ORDER,
-            status=TaskStatus.COMPLETED,
-            result={"order_status": "in_transit", "shipping_method": "express"},
-            correlation_id="CORR-001",
-        )
-        raw = serialize(original)
-        restored = deserialize_result(raw)
-        assert restored.result["shipping_method"] == "express"
-        assert restored.is_success() is True
 
     def test_serialized_json_is_valid(self):
         cmd = AgentCommand(

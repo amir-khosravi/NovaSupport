@@ -4,7 +4,7 @@ SSE streaming endpoint — delivers real-time workflow step events to the browse
 GET /api/v1/workflows/{workflow_id}/stream
 
 The client opens this URL with EventSource. Events are published by the
-orchestrator via Redis and replayed here to late-connecting clients.
+ticket worker via Redis and replayed here to late-connecting clients.
 """
 
 from __future__ import annotations

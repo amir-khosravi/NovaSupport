@@ -85,16 +85,6 @@ class TestMetricHelpers:
         after = self._sample_value("novasupport_workflows_escalated_total")
         assert after == before + 1.0
 
-    def test_inc_dlq_increments_with_task_type_label(self):
-        from novasupport.observability.metrics import inc_dlq
-
-        before = self._sample_value(
-            "novasupport_dlq_messages_total", {"task_type": "triage_ticket"}
-        )
-        inc_dlq(task_type="triage_ticket")
-        after = self._sample_value("novasupport_dlq_messages_total", {"task_type": "triage_ticket"})
-        assert after == before + 1.0
-
     def test_inc_worker_retries_increments(self):
         from novasupport.observability.metrics import inc_worker_retries
 

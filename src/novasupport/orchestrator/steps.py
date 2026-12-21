@@ -1,29 +1,26 @@
 """
 How a workflow step is executed.
 
-The graph nodes decide *what* to run; a StepRunner decides *where*:
+The graph nodes decide *what* to run; a StepRunner runs it. InProcessStepRunner calls the
+handler registry directly, in the ticket worker's own process (ADR 0008). It retries
+transient errors, applies a per-step timeout, and raises TaskFailedError when a step
+fails, so the graph never continues on defaults.
 
-- KafkaStepRunner sends an AgentCommand on the command topic and waits for the matching
-  AgentResult through the ResultBus (the step-per-message design of ADR 0001).
-- InProcessStepRunner calls the worker's handler registry directly, in the same process
-  (the ticket-worker design of ADR 0008).
-
-Both return an AgentResult and raise TaskFailedError on FAILED, so the graph behaves the
-same either way.
+StepRunner is a protocol so tests can run the graph with a scripted runner.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Protocol
 
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt
 from tenacity.wait import wait_base, wait_exponential
 
 from novasupport.config.settings import settings
-from novasupport.orchestrator.result_bus import ResultBus
-from novasupport.streaming.producer import KafkaEventProducer
+from novasupport.observability.metrics import inc_worker_retries, record_task_duration
 from novasupport.streaming.schemas import AgentCommand, AgentResult, TaskStatus, TaskType, new_id
 from novasupport.worker.registry import HandlerRegistry
 
@@ -31,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 COMMAND_TIMEOUT = 30.0  # seconds to wait for one step
 
-# Transient infrastructure errors that warrant a retry (same policy as the Kafka worker)
+# Transient infrastructure errors that warrant a retry
 RETRYABLE = (ConnectionError, TimeoutError, asyncio.TimeoutError)
 
 
@@ -79,56 +76,8 @@ class StepRunner(Protocol):
         ...
 
 
-class KafkaStepRunner:
-    """Each step is a command on Kafka, answered by a worker through the ResultBus."""
-
-    def __init__(
-        self,
-        producer: KafkaEventProducer,
-        result_bus: ResultBus,
-        timeout: float = COMMAND_TIMEOUT,
-    ) -> None:
-        self._producer = producer
-        self._bus = result_bus
-        self._timeout = timeout
-
-    async def run(
-        self, workflow_id: str, ticket_id: str, task_type: TaskType, payload: dict
-    ) -> AgentResult:
-        [result] = await self.run_many(workflow_id, ticket_id, [(task_type, payload)])
-        return result
-
-    async def run_many(
-        self, workflow_id: str, ticket_id: str, tasks: list[tuple[TaskType, dict]]
-    ) -> list[AgentResult]:
-        commands = [make_command(workflow_id, ticket_id, t, p) for t, p in tasks]
-        # Subscribe every future BEFORE sending, so a fast worker's result is never missed.
-        futures = [self._bus.subscribe(c.correlation_id) for c in commands]
-        await asyncio.gather(
-            *[
-                self._producer.send(settings.kafka.command_topic, c, key=workflow_id)
-                for c in commands
-            ]
-        )
-        names = ", ".join(t.value for t, _ in tasks)
-        logger.info("Dispatched [%s]  wf=%s", names, workflow_id)
-
-        try:
-            results = await asyncio.gather(
-                *[asyncio.wait_for(f, timeout=self._timeout) for f in futures]
-            )
-        except TimeoutError:
-            for command, future in zip(commands, futures):
-                if not future.done():
-                    self._bus.unsubscribe(command.correlation_id)
-            raise TimeoutError(f"No result for [{names}] within {self._timeout}s")
-
-        logger.info("Completed  [%s]  wf=%s", names, workflow_id)
-        return [raise_if_failed(r) for r in results]
-
-
 class InProcessStepRunner:
-    """Each step calls the handler in this process, with the worker's retry policy."""
+    """Each step calls its handler in this process, retrying transient errors."""
 
     def __init__(
         self,
@@ -144,6 +93,7 @@ class InProcessStepRunner:
         self, workflow_id: str, ticket_id: str, task_type: TaskType, payload: dict
     ) -> AgentResult:
         command = make_command(workflow_id, ticket_id, task_type, payload)
+        started = time.monotonic()
         try:
             data = await self._dispatch_with_retry(command)
         except Exception as exc:
@@ -157,6 +107,7 @@ class InProcessStepRunner:
             result = self._result(command, TaskStatus.FAILED, {}, f"{type(exc).__name__}: {exc}")
         else:
             result = self._result(command, TaskStatus.COMPLETED, data, None)
+        record_task_duration(task_type=task_type.value, seconds=time.monotonic() - started)
         return raise_if_failed(result)
 
     async def run_many(
@@ -174,6 +125,8 @@ class InProcessStepRunner:
             reraise=True,
         ):
             with attempt:
+                if attempt.retry_state.attempt_number > 1:
+                    inc_worker_retries(task_type=str(command.task_type))
                 return await asyncio.wait_for(
                     self._registry.dispatch(command), timeout=self._timeout
                 )
