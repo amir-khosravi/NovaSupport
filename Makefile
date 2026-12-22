@@ -2,7 +2,7 @@
 # Requires: Docker Desktop, GNU Make (Git Bash on Windows)
 
 COMPOSE = docker compose
-APP_SERVICES = api orchestrator worker mcp-server
+APP_SERVICES = api ticket-worker mcp-server
 
 .PHONY: help up down restart build logs ps \
         infra infra-down \

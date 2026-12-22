@@ -1,5 +1,5 @@
 """
-Handler registry for the NovaSupport worker.
+Handler registry for the workflow steps.
 
 Maps TaskType values to async handler functions.
 Each handler receives an AgentCommand and returns a result dict.

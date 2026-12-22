@@ -37,10 +37,10 @@ class KafkaEventConsumer:
 
     Usage:
         async def handle(record: ConsumerRecord) -> None:
-            event = deserialize_command(record.value)
+            event = deserialize_ticket_created(record.value)
             ...
 
-        async with KafkaEventConsumer("agent.commands", handle) as consumer:
+        async with KafkaEventConsumer("ticket.created", handle) as consumer:
             await consumer.run()
     """
 

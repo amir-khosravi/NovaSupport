@@ -29,9 +29,9 @@ Use `uv`. Never `pip install` into the project.
 | Path | What lives there |
 |---|---|
 | `src/novasupport/api/` | FastAPI intake, SSE stream, static UI |
-| `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), runner, result bus |
+| `src/novasupport/orchestrator/` | LangGraph workflow (`graph.py`), step runner (`steps.py`), failure handling |
 | `src/novasupport/ticket_worker/` | Ticket worker: runs whole workflows in-process with a PostgreSQL checkpointer (ADR 0008) |
-| `src/novasupport/worker/` | Kafka consumer, retry/DLQ/idempotency (`service.py`), task handlers |
+| `src/novasupport/worker/` | Step handlers (triage, lookups, retrieval, reply) and their registry |
 | `src/novasupport/agents/` | Claude calls: triage (category and claims), responder |
 | `src/novasupport/policy/` | Deterministic resolution rules: action and refund amount |
 | `src/novasupport/streaming/` | Kafka event schemas, producer, consumer |
@@ -54,15 +54,15 @@ Use `uv`. Never `pip install` into the project.
 - Read settings only through `novasupport.config.settings.settings`; no `os.environ` reads elsewhere.
 - Logs carry `workflow_id` and `ticket_id`. Never log emails, names, or message bodies.
 
-## Direction (in progress, see the plan in the project)
+## Direction
 
 New code should move toward these; do not add code that moves away from them.
 
 - The LLM extracts facts and writes replies; deterministic, unit-tested Python decides the action
   and the refund amount.
 - Workflow state is durable (LangGraph checkpointer in PostgreSQL), so any ticket worker can
-  continue any ticket. The old step-per-message path (orchestrator, result bus, step workers)
-  is being removed; do not build on it.
+  continue any ticket. Steps run in the ticket worker's process; do not add Kafka hops
+  between the steps of one ticket (ADR 0008).
 
 ## Working conventions
 

@@ -1,18 +1,18 @@
 """
-Task handlers for NovaSupport workers.
+Task handlers for the workflow steps.
 
 GET_CUSTOMER / GET_ORDER / GET_PAYMENT / GET_SHIPMENT call the operational-data
 MCP server, and RETRIEVE_POLICY queries Qdrant. They never return mock data:
-an unreachable dependency raises ConnectionError (retried by the worker), and a
-missing record is reported as found=False so the orchestrator escalates.
+an unreachable dependency raises ConnectionError (retried by the step runner), and a
+missing record is reported as found=False so the workflow escalates.
 
 TaskType values (from src/novasupport/streaming/schemas.py):
   TRIAGE_TICKET, GET_CUSTOMER, GET_ORDER, GET_PAYMENT,
   GET_SHIPMENT, RETRIEVE_POLICY,
   GENERATE_RESPONSE, QUALITY_CHECK
 
-The resolution itself (action and refund amount) is decided in the orchestrator
-by novasupport.policy.decide(), not by a worker.
+The resolution itself (action and refund amount) is decided in the workflow
+by novasupport.policy.decide(), not by a handler.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from novasupport.worker.registry import HandlerRegistry
 
 logger = logging.getLogger(__name__)
 
-# Module-level registry — imported by WorkerService
+# Module-level registry — used by the ticket worker and the evaluation runner
 registry = HandlerRegistry()
 
 
@@ -178,7 +178,7 @@ async def handle_get_order(cmd: AgentCommand) -> dict:
     return {
         "found": True,
         "order_id": r.get("order_id", order_id),
-        # The order's owner, from the database — the orchestrator checks it
+        # The order's owner, from the database — the workflow checks it
         # against the ticket's customer. Never taken from the request.
         "customer_id": r.get("customer_id"),
         "shipping_method": r.get("shipping_method", "standard"),

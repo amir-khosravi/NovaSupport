@@ -57,7 +57,6 @@ jobs:
         ports: ["6333:6333"]
     env:
       POSTGRES_URL: postgresql+asyncpg://novasupport:novasupport_secret@localhost:5432/novasupport
-      KAFKA_BOOTSTRAP_SERVERS: localhost:9094
       REDIS_URL: redis://localhost:6379/0
       QDRANT_URL: http://localhost:6333
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -76,20 +75,6 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.key.outputs.present == 'true'
 
-      # Service containers cannot take a start command, so Redpanda runs here.
-      - name: Start Redpanda
-        if: steps.key.outputs.present == 'true'
-        run: |
-          docker run -d --name redpanda -p 9094:9094 mirror.gcr.io/redpandadata/redpanda:v24.1.7 \
-            redpanda start --mode dev-container --smp 1 \
-            --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:9094 \
-            --advertise-kafka-addr internal://localhost:9092,external://localhost:9094
-          for i in $(seq 1 30); do
-            docker exec redpanda rpk cluster health | grep -q 'Healthy: *true' && exit 0
-            sleep 2
-          done
-          docker logs redpanda; exit 1
-
       - uses: astral-sh/setup-uv@v5
         if: steps.key.outputs.present == 'true'
         with:
@@ -106,10 +91,11 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-all-MiniLM-L6-v2
 
-      - name: Create schema, topics, seed data and policy index
+      # The evaluation runs workflows in-process, so it needs no Kafka.
+      - name: Create schema, seed data and policy index
         if: steps.key.outputs.present == 'true'
         run: |
-          uv run python infrastructure/init_docker.py
+          uv run python infrastructure/init_docker.py --schema-only
           uv run python scripts/generate_operational_data.py
           uv run python scripts/seed_database.py
           uv run python -m novasupport.rag.indexer

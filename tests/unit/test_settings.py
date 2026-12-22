@@ -12,10 +12,10 @@ def test_settings_load_with_defaults():
 
 def test_kafka_defaults():
     s = Settings()
-    assert s.kafka.command_topic == "agent.commands"
-    assert s.kafka.result_topic == "agent.results"
-    assert s.kafka.consumer_group == "support-agent-workers"
-    assert s.kafka.command_partitions == 6
+    assert s.kafka.ticket_topic == "ticket.created"
+    assert s.kafka.completed_topic == "ticket.completed"
+    assert s.kafka.escalated_topic == "ticket.escalated"
+    assert s.kafka.ticket_partitions == 12
 
 
 def test_rag_defaults():
@@ -33,10 +33,10 @@ def test_worker_defaults():
 def test_settings_override_via_env(monkeypatch):
     """Environment variables must override defaults."""
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
-    monkeypatch.setenv("KAFKA_COMMAND_PARTITIONS", "12")
+    monkeypatch.setenv("KAFKA_TICKET_PARTITIONS", "6")
     s = Settings()
     assert s.app.log_level == "DEBUG"
-    assert s.kafka.command_partitions == 12
+    assert s.kafka.ticket_partitions == 6
 
 
 def test_singleton_import():

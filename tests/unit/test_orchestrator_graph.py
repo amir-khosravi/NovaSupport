@@ -1,84 +1,72 @@
 """
-Unit tests for the LangGraph orchestrator (Phase 7 — parallel fetch_context).
+Unit tests for the LangGraph workflow.
 
-Uses ImmediateResultBus that resolves Futures the moment a command is "sent",
-so no Kafka or worker is needed. Tests verify:
+ScriptedSteps stands in for the StepRunner: it answers every step with a canned
+result and records what was asked, so no handler, LLM or database is needed. Tests verify:
   - state transitions through each node
   - fetch_context merges order + shipment + customer data correctly
   - routing logic (requires_order_lookup, validation_passed)
   - end-to-end express-delay scenario → refund_shipping_fee
-  - parallel dispatch doesn't mix up correlation IDs
+  - concurrent workflows don't mix up their results
 """
 
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import MagicMock
 
 from novasupport.orchestrator.graph import WorkflowContext, build_graph
-from novasupport.orchestrator.result_bus import ResultBus
-from novasupport.streaming.schemas import AgentResult, TaskStatus, new_id
+from novasupport.orchestrator.steps import raise_if_failed
+from novasupport.streaming.schemas import AgentResult, TaskStatus, TaskType, new_id
 
 # ── Mock infrastructure ───────────────────────────────────────────────────────
 
 
-class ImmediateResultBus:
-    """
-    Resolves Futures immediately when a command is "sent".
-
-    The mock producer's `send` calls `resolve_next(task_type)` which pops
-    the oldest pending Future and resolves it with the canned response.
-    This works for both sequential and parallel dispatch because:
-      - subscribe() appends to _pending in order
-      - resolve_next() pops FIFO in the same order commands were sent
-    """
+class ScriptedSteps:
+    """A StepRunner that returns canned results and records each step it runs."""
 
     def __init__(self, responses: dict[str, dict]) -> None:
-        # task_type.value → result dict
-        self._responses = responses
-        self._pending: list[asyncio.Future] = []
+        self.responses = responses  # task_type value → result dict
+        self.calls: list[tuple[str, dict]] = []
+        self.failing: set[str] = set()  # task types that report FAILED
 
-    def subscribe(self, correlation_id: str) -> asyncio.Future:
-        loop = asyncio.get_event_loop()
-        future: asyncio.Future = loop.create_future()
-        self._pending.append(future)
-        return future
+    @property
+    def sent(self) -> list[str]:
+        return [task_type for task_type, _ in self.calls]
 
-    def unsubscribe(self, correlation_id: str) -> None:
-        pass
+    def payloads(self) -> dict[str, dict]:
+        return dict(self.calls)
 
-    def resolve_next(self, task_type_value: str, workflow_id: str = "WF-TEST") -> None:
-        """Resolve the oldest pending future with the canned response for task_type."""
-        if not self._pending:
-            return
-        future = self._pending.pop(0)
-        if future.done():
-            return
-        result_data = self._responses.get(task_type_value, {})
-        result = AgentResult(
-            workflow_id=workflow_id,
-            ticket_id="TKT-TEST",
-            task_id=new_id(),
-            task_type=task_type_value,
-            status=TaskStatus.COMPLETED,
-            result=result_data,
-            correlation_id=new_id(),
+    async def run(
+        self, workflow_id: str, ticket_id: str, task_type: TaskType, payload: dict
+    ) -> AgentResult:
+        self.calls.append((task_type.value, payload))
+        await asyncio.sleep(0)  # yield, as a real step would
+        failed = task_type.value in self.failing
+        return raise_if_failed(
+            AgentResult(
+                workflow_id=workflow_id,
+                ticket_id=ticket_id,
+                task_id=new_id(),
+                task_type=task_type,
+                status=TaskStatus.FAILED if failed else TaskStatus.COMPLETED,
+                result={} if failed else self.responses.get(task_type.value, {}),
+                error="LLM schema validation failed" if failed else None,
+                correlation_id=new_id(),
+            )
         )
-        future.set_result(result)
+
+    async def run_many(
+        self, workflow_id: str, ticket_id: str, tasks: list[tuple[TaskType, dict]]
+    ) -> list[AgentResult]:
+        return list(
+            await asyncio.gather(*[self.run(workflow_id, ticket_id, t, p) for t, p in tasks])
+        )
 
 
-def _make_mock_ctx(responses: dict[str, dict]) -> tuple[WorkflowContext, ImmediateResultBus]:
-    """Build a WorkflowContext with mock producer and immediate result bus."""
-    bus = ImmediateResultBus(responses)
-    producer = MagicMock()
-
-    async def fake_send(topic, cmd, key=None):
-        bus.resolve_next(cmd.task_type, cmd.workflow_id)
-
-    producer.send = fake_send
-
-    ctx = WorkflowContext(producer=producer, result_bus=bus)
-    return ctx, bus
+def _make_mock_ctx(responses: dict[str, dict]) -> tuple[WorkflowContext, ScriptedSteps]:
+    """Build a WorkflowContext whose steps return the canned responses."""
+    steps = ScriptedSteps(responses)
+    return WorkflowContext(steps=steps), steps
 
 
 def _base_state() -> dict:
@@ -242,19 +230,11 @@ class TestOrchestratorGraph:
 
     async def test_policy_search_receives_the_customer_message(self):
         """Retrieval searches with the customer's own question, not only the category."""
-        ctx, _ = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
-        payloads: dict[str, dict] = {}
-        original_send = ctx.producer.send
-
-        async def recording_send(topic, cmd, key=None):
-            payloads[cmd.task_type] = cmd.payload
-            await original_send(topic, cmd, key)
-
-        ctx.producer.send = recording_send
+        ctx, steps = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
         state = _base_state()
         await build_graph().ainvoke(state, config={"configurable": {"ctx": ctx}})
 
-        assert payloads["retrieve_policy"]["message"] == state["message"]
+        assert steps.payloads()["retrieve_policy"]["message"] == state["message"]
 
 
 # ── Routing logic tests ───────────────────────────────────────────────────────
@@ -376,104 +356,16 @@ class TestParallelDispatch:
         assert final2["final_action"] == "refund_shipping_fee"
 
 
-# ── ResultBus unit tests ──────────────────────────────────────────────────────
-
-
-class TestResultBus:
-    async def test_subscribe_and_deliver(self):
-        """ResultBus.subscribe() returns a Future that deliver() resolves."""
-        bus = ResultBus()
-
-        corr_id = new_id()
-        future = bus.subscribe(corr_id)
-        assert not future.done()
-
-        await bus.deliver(
-            AgentResult(
-                workflow_id="WF-TEST",
-                ticket_id="TKT-TEST",
-                task_id=new_id(),
-                task_type="triage_ticket",
-                status=TaskStatus.COMPLETED,
-                result={"x": 42},
-                correlation_id=corr_id,
-            )
-        )
-        assert future.done()
-        assert (await future).result["x"] == 42
-
-    async def test_parallel_subscribe_all_resolved(self):
-        """Three subscriptions can all be resolved independently."""
-        bus = ResultBus()
-
-        ids = [new_id() for _ in range(3)]
-        futures = [bus.subscribe(cid) for cid in ids]
-
-        for i, cid in enumerate(ids):
-            await bus.deliver(
-                AgentResult(
-                    workflow_id="WF",
-                    ticket_id="TKT",
-                    task_id=new_id(),
-                    task_type="get_order",
-                    status=TaskStatus.COMPLETED,
-                    result={"i": i},
-                    correlation_id=cid,
-                )
-            )
-
-        results = await asyncio.gather(*futures)
-        assert [r.result["i"] for r in results] == [0, 1, 2]
-
-    async def test_unsubscribe_cancels_future(self):
-        bus = ResultBus()
-        corr_id = new_id()
-        future = bus.subscribe(corr_id)
-        bus.unsubscribe(corr_id)
-        assert future.cancelled()
-
-    async def test_deliver_to_missing_corr_id_is_noop(self):
-        """No waiter registered → deliver is a safe no-op."""
-        bus = ResultBus()
-        await bus.deliver(
-            AgentResult(
-                workflow_id="WF",
-                ticket_id="TKT",
-                task_id=new_id(),
-                task_type="triage_ticket",
-                status=TaskStatus.COMPLETED,
-                result={},
-                correlation_id="NONEXISTENT",
-            )
-        )
-
-
 class TestFailedTaskResults:
-    """A worker's FAILED result must stop the workflow, not continue on defaults."""
+    """A FAILED step must stop the workflow, not continue on defaults."""
 
     async def test_failed_triage_raises_instead_of_defaulting(self):
         import pytest
 
         from novasupport.orchestrator.graph import TaskFailedError
 
-        ctx, bus = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
-
-        def resolve_failed(task_type_value: str, workflow_id: str = "WF-TEST") -> None:
-            future = bus._pending.pop(0)
-            future.set_result(
-                AgentResult(
-                    workflow_id=workflow_id,
-                    ticket_id="TKT-TEST",
-                    task_id=new_id(),
-                    task_type=task_type_value,
-                    status=TaskStatus.FAILED,
-                    result={},
-                    error="LLM schema validation failed",
-                    correlation_id=new_id(),
-                )
-            )
-
-        bus.resolve_next = resolve_failed  # type: ignore[method-assign]
+        ctx, steps = _make_mock_ctx(EXPRESS_DELAY_RESPONSES)
+        steps.failing.add("triage_ticket")
 
         with pytest.raises(TaskFailedError, match="triage_ticket"):
             await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})
@@ -484,17 +376,9 @@ class TestOrderOwnershipAndMissingData:
 
     async def _run(self, overrides: dict[str, dict]) -> tuple[dict, list[str]]:
         responses = {**EXPRESS_DELAY_RESPONSES, **overrides}
-        ctx, _ = _make_mock_ctx(responses)
-        sent: list[str] = []
-        original_send = ctx.producer.send
-
-        async def recording_send(topic, cmd, key=None):
-            sent.append(cmd.task_type)
-            await original_send(topic, cmd, key)
-
-        ctx.producer.send = recording_send
+        ctx, steps = _make_mock_ctx(responses)
         final = await build_graph().ainvoke(_base_state(), config={"configurable": {"ctx": ctx}})
-        return final, sent
+        return final, steps.sent
 
     async def test_order_of_another_customer_escalates_without_resolving(self):
         order = {**EXPRESS_DELAY_RESPONSES["get_order"], "customer_id": "C-0099"}
@@ -524,20 +408,12 @@ class TestPolicyDecision:
 
     async def _run(self, overrides: dict[str, dict], message: str | None = None):
         responses = {**EXPRESS_DELAY_RESPONSES, **overrides}
-        ctx, _ = _make_mock_ctx(responses)
-        sent: list[str] = []
-        original_send = ctx.producer.send
-
-        async def recording_send(topic, cmd, key=None):
-            sent.append(cmd.task_type)
-            await original_send(topic, cmd, key)
-
-        ctx.producer.send = recording_send
+        ctx, steps = _make_mock_ctx(responses)
         state = _base_state()
         if message:
             state["message"] = message
         final = await build_graph().ainvoke(state, config={"configurable": {"ctx": ctx}})
-        return final, sent
+        return final, steps.sent
 
     async def test_no_resolve_command_is_dispatched(self):
         _, sent = await self._run({})

@@ -1,7 +1,7 @@
 """
 One-shot init script run inside Docker before app services start.
   1. Applies infrastructure/postgres/schema.sql
-  2. Creates all Kafka topics (idempotent)
+  2. Creates all Kafka topics (idempotent), unless --schema-only is given
 """
 
 from __future__ import annotations
@@ -34,13 +34,14 @@ async def create_topics() -> None:
     await create_all_topics()
 
 
-async def main() -> None:
+async def main(schema_only: bool = False) -> None:
     print("[init] Applying DB schema ...")
     await apply_schema()
-    print("[init] Creating Kafka topics ...")
-    await create_topics()
+    if not schema_only:
+        print("[init] Creating Kafka topics ...")
+        await create_topics()
     print("[init] Done.")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(schema_only="--schema-only" in sys.argv[1:]))

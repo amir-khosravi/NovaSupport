@@ -8,8 +8,9 @@ Metric naming convention: novasupport_<subsystem>_<name>_<unit>
 
 Instrumented callsites:
   src/novasupport/api/routers/tickets.py   → inc_tickets_submitted()
-  src/novasupport/worker/service.py        → inc_dlq(), inc_worker_retries(), record_task_duration()
+  src/novasupport/orchestrator/steps.py    → inc_worker_retries(), record_task_duration()
   src/novasupport/orchestrator/graph.py    → inc_workflows_completed(), inc_workflows_escalated()
+  src/novasupport/orchestrator/failure.py  → inc_workflows_failed()
 """
 
 from __future__ import annotations
@@ -64,15 +65,9 @@ WORKFLOWS_FAILED = _get_or_create_counter(
     "Number of workflows that crashed or timed out and were saved as failed",
 )
 
-DLQ_MESSAGES = _get_or_create_counter(
-    "novasupport_dlq_messages_total",
-    "Number of messages sent to the Dead Letter Queue",
-    labelnames=("task_type",),
-)
-
 WORKER_RETRIES = _get_or_create_counter(
     "novasupport_worker_retries_total",
-    "Number of retry attempts made by the worker (excluding the first attempt)",
+    "Number of step retries after a transient error (excluding the first attempt)",
     labelnames=("task_type",),
 )
 
@@ -80,7 +75,7 @@ WORKER_RETRIES = _get_or_create_counter(
 
 TASK_DURATION = _get_or_create_histogram(
     "novasupport_task_duration_seconds",
-    "Handler execution time per task type",
+    "Step execution time per task type, retries included",
     labelnames=("task_type",),
     buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0),
 )
@@ -106,11 +101,6 @@ def inc_workflows_escalated() -> None:
 
 def inc_workflows_failed() -> None:
     WORKFLOWS_FAILED.inc()
-
-
-def inc_dlq(task_type: str = "unknown") -> None:
-    if DLQ_MESSAGES is not None:
-        DLQ_MESSAGES.labels(task_type=task_type).inc()
 
 
 def inc_worker_retries(task_type: str = "unknown") -> None:

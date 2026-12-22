@@ -56,7 +56,7 @@ class WorkflowState(TypedDict, total=False):
     # ── policy retrieval (RETRIEVE_POLICY) ───────────────────────────────────
     policy_sources: list[dict]  # [{policy_id, title, passage, relevance_score}]
 
-    # ── resolution (novasupport.policy.decide, in the orchestrator) ──────────
+    # ── resolution (novasupport.policy.decide, in the workflow) ──────────
     recommended_action: str  # a ResolutionAction value
     refund_amount: str  # Decimal as str, e.g. "12.99"
     resolution_notes: str

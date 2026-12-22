@@ -149,7 +149,7 @@ class TestTicketSubmission:
 class TestFullPipelineSmoke:
     """
     End-to-end smoke: submit a ticket, wait for it to complete, check outcome.
-    Requires all services running (Kafka, orchestrator, workers, postgres).
+    Requires all services running (Kafka, ticket workers, postgres).
     """
 
     async def test_general_inquiry_completes(self, http_client: httpx.AsyncClient):

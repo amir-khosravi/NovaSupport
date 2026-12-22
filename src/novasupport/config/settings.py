@@ -46,15 +46,10 @@ class LangSmithSettings(BaseSettings):
 class KafkaSettings(BaseSettings):
     model_config = _BASE_CFG
     bootstrap_servers: str = Field("localhost:9094", alias="KAFKA_BOOTSTRAP_SERVERS")
-    command_topic: str = Field("agent.commands", alias="KAFKA_COMMAND_TOPIC")
-    result_topic: str = Field("agent.results", alias="KAFKA_RESULT_TOPIC")
     ticket_topic: str = Field("ticket.created", alias="KAFKA_TICKET_TOPIC")
     completed_topic: str = Field("ticket.completed", alias="KAFKA_COMPLETED_TOPIC")
-    retry_topic: str = Field("agent.commands.retry", alias="KAFKA_RETRY_TOPIC")
-    dlq_topic: str = Field("agent.commands.dlq", alias="KAFKA_DLQ_TOPIC")
     escalated_topic: str = Field("ticket.escalated", alias="KAFKA_ESCALATED_TOPIC")
     consumer_group: str = Field("support-agent-workers", alias="KAFKA_CONSUMER_GROUP")
-    command_partitions: int = Field(6, alias="KAFKA_COMMAND_PARTITIONS")
     # Caps how many ticket-worker consumers can be active at once (ADR 0008).
     ticket_partitions: int = Field(12, alias="KAFKA_TICKET_PARTITIONS")
     replication_factor: int = Field(1, alias="KAFKA_REPLICATION_FACTOR")
